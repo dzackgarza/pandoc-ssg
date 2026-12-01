@@ -169,8 +169,9 @@ function mergeDataMapping(
   dependencies: ManifestDependency[],
   path: string,
 ): void {
+  let kind: ManifestDependency["kind"] = path === "_data/items.yaml" ? "items-data" : "content-data";
   if (Object.keys(source).length === 0) {
-    dependencies.push(dependency("content-data", path, "content"));
+    dependencies.push(dependency(kind, path, "content"));
   }
   for (let [key, value] of Object.entries(source)) {
     if (target.has(key)) {
@@ -181,7 +182,7 @@ function mergeDataMapping(
       throw new BuildError("config", [previous.path, path], `duplicate data key '${key}'`);
     }
     target.set(key, value);
-    dependencies.push(dependency("content-data", path, "content", key));
+    dependencies.push(dependency(kind, path, "content", key));
   }
 }
 
@@ -424,7 +425,9 @@ function routeWithDependencies(page: PlannedPage, context: ManifestDependencyCon
       ),
       ...context.siteConfigDependencies,
       ...(context.navDependency ? [context.navDependency] : []),
-      ...Object.values(context.dataDependencies).flat(),
+      ...Object.values(context.dataDependencies).flat().map((dep) =>
+        dep.kind === "items-data" ? dependency(dep.kind, dep.path, dep.origin) : dep,
+      ),
       context.macroManifestDependency,
     ]),
   };
@@ -635,8 +638,8 @@ async function emitIslandData(
     )];
   }
   if (island.dataSource !== undefined) {
-    let keys = [...dataKeys].filter((key) => key !== "").sort();
-    if (keys.length === 0) {
+    let keys = [...dataKeys].sort();
+    if (keys.length === 0 || dataKeys.has("")) {
       throw new BuildError("config", ["registry.toml"], `island ${name} needs a data key`);
     }
     let sourceData = data.dataSources[island.dataSource];

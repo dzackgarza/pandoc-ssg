@@ -414,6 +414,14 @@ describe("component registry: content-owned Lua handlers", () => {
         kind: "content-data", origin: "content", path: "_data/research/notes.yaml", key: "notes",
       });
       const previousManifest = await readFile(join(outDir, "site-manifest.json"), "utf8");
+      const pagePath = join(contentDir, "index.md");
+      const originalPage = await readFile(pagePath, "utf8");
+      await writeFile(pagePath, originalPage + '\n<div data-ssg-island="mini-list"></div>\n');
+      const missingKey = build({ contentDir, pandocDir: PANDOC_DIR, outDir });
+      await expectBuildError(missingKey, { kind: "config", files: ["registry.toml"] });
+      await expect(missingKey).rejects.toThrow("needs a data key");
+      expect(await readFile(join(outDir, "site-manifest.json"), "utf8")).toEqual(previousManifest);
+      await writeFile(pagePath, originalPage);
       await writeFile(join(contentDir, "_data", "research.yaml"), "notes: []\n");
       await expectBuildError(build({ contentDir, pandocDir: PANDOC_DIR, outDir }), {
         kind: "config", files: ["_data/research.yaml", "_data/research/notes.yaml"],

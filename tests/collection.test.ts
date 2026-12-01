@@ -75,10 +75,15 @@ describe("O20: collection island build output", () => {
     const data = manifest.generated.find((g) => g.output === "_collections/notes.json");
     const island = manifest.generated.find((g) => g.output === "assets/islands/collection.js");
     expect(data?.dependencies).toContainEqual({
-      kind: "content-data",
+      kind: "items-data",
       path: "_data/items.yaml",
       origin: "content",
       key: "notes",
+    });
+    expect(manifest.routes.find((route) => route.output === "index.html")?.dependencies).toContainEqual({
+      kind: "items-data",
+      path: "_data/items.yaml",
+      origin: "content",
     });
     expect(island?.dependencies).toContainEqual({
       kind: "island-entry",
