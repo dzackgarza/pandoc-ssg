@@ -1,20 +1,20 @@
-import { existsSync } from "node:fs";
-import { copyFile, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import matter from "gray-matter";
 import { parse as parseHtml } from "node-html-parser";
 import type { Tags } from "yaml";
 import * as YAML from "yaml";
 import { z } from "zod";
-import { classifyFiles } from "./content/classify.ts";
 import { loadAppConfig, loadSiteConfig } from "./config.ts";
+import { classifyFiles } from "./content/classify.ts";
+import { resolvePageType, validatePageMeta } from "./content/schemas.ts";
 import { BuildError } from "./errors.ts";
 import { buildIsland } from "./islands.ts";
-import { loadNavigation } from "./site/nav.ts";
+import { pandocConfigInputState, pandocConfigStatus } from "./pandoc-config.ts";
 import { renderPage } from "./pandoc.ts";
+import { loadNavigation } from "./site/nav.ts";
 import { assertNoCollisions, outputPathForRoute, routeForPage } from "./site/routes.ts";
-import { scanContent } from "./site/scan.ts";
-import { resolvePageType, validatePageMeta } from "./content/schemas.ts";
+import { scanFiles } from "./site/scan.ts";
 import type {
   BuildOptions,
   ClassifiedFile,
@@ -30,18 +30,14 @@ import type {
   SiteConfig,
 } from "./types.ts";
 
-/** Post metadata the blog-index island consumes (emitted as blog/posts.json). */
 interface PostMeta {
-  /** content-relative source file; manifest dependency metadata only */
   source: string;
   title: string;
   date: string;
   url: string;
   tags: string[];
   categories: string[];
-  /** plain-text teaser (first prose paragraph) for the blog listing */
   excerpt: string;
-  /** friendly date, e.g. "November 28, 2020" */
   dateLong: string;
 }
 
@@ -54,11 +50,6 @@ let dateFormatter = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 
-/**
- * Format a schema-validated ISO `YYYY-MM-DD` date as "Month D, YYYY". The
- * frontmatter schema already guarantees the YYYY-MM-DD shape, so an invalid
- * value here throws (RangeError) rather than degrading silently.
- */
 function formatDate(iso: string): string {
   return dateFormatter.format(new Date(iso));
 }
@@ -70,13 +61,6 @@ function optionalStringList(value: string[] | undefined): string[] {
   return value;
 }
 
-/**
- * A plain-text excerpt for the blog listing: the text of the first prose
- * paragraph of the *rendered* post (pandoc already parsed the markdown), with
- * the post header and inline math removed, truncated to ~50 words. Body prose
- * is a direct child of <article>; the date/chips live in <header>, so removing
- * the header leaves the first real paragraph.
- */
 function extractExcerpt(renderedHtml: string): string {
   let article = parseHtml(renderedHtml).querySelector("article");
   if (!article) {
@@ -88,7 +72,6 @@ function extractExcerpt(renderedHtml: string): string {
   }
   article.querySelectorAll(".math").forEach((math) => {
     math.remove();
-    return true;
   });
   let p = article.querySelector("p");
   if (!p) {
@@ -98,11 +81,6 @@ function extractExcerpt(renderedHtml: string): string {
   return words.length > 50 ? `${words.slice(0, 50).join(" ")}…` : words.join(" ");
 }
 
-/**
- * gray-matter engine that parses YAML with the core schema but keeps
- * timestamps as plain strings (so `date: 2026-06-12` stays a string for the
- * schema regex) while preserving booleans and numbers.
- */
 let matterOptions = {
   engines: {
     yaml: (raw: string): object =>
@@ -118,8 +96,6 @@ let matterOptions = {
   },
 };
 
-// MathJax 3 tex.macros map: a zero-arg macro is a string body; an N-arg macro
-// is [body, argCount]. This is exactly the extractor's stdout shape.
 let macroMapShape = z.record(
   z.string(),
   z.union([z.string(), z.tuple([z.string(), z.number()])]),
@@ -132,70 +108,50 @@ interface LoadedDataSources {
   dependencies: Record<string, ManifestDependency[]>;
 }
 
-/**
- * Load registry-declared data sources from content/_data/<source>.yaml and
- * content/_data/<source>/*.yaml. The generator owns only this plumbing;
- * filters and templates own the meaning and shape of the resulting values.
- */
 async function loadDataSources(
   contentDir: string,
+  relPaths: string[],
 ): Promise<LoadedDataSources> {
-  let values: DataSourceMap = {};
-  let dependencies: Record<string, ManifestDependency[]> = {};
-  let sourceNames = await discoverDataSourceNames(contentDir);
-  await Promise.all(sourceNames.map(async (sourceName) => {
-    let loaded = await loadDataSource(contentDir, sourceName);
-    values[sourceName] = loaded.value;
-    dependencies[sourceName] = loaded.dependencies;
+  let sources = discoverDataSourceNames(relPaths);
+  let loaded = await Promise.all([...sources].map(async ([name, paths]) => {
+    let source = await loadDataSource(contentDir, paths);
+    return { name, ...source };
   }));
-  return { values, dependencies };
+  return {
+    values: Object.fromEntries(loaded.map(({ name, value }) => [name, value])),
+    dependencies: Object.fromEntries(loaded.map(({ name, dependencies }) => [name, dependencies])),
+  };
 }
 
-async function discoverDataSourceNames(contentDir: string): Promise<string[]> {
-  let dataDir = join(contentDir, "_data");
-  if (!(await directoryExists(dataDir))) {
-    return [];
+function discoverDataSourceNames(relPaths: string[]): Map<string, string[]> {
+  let sources = new Map<string, string[]>();
+  for (const path of relPaths) {
+    if (!path.startsWith("_data/") || !path.endsWith(".yaml")) {
+      continue;
+    }
+    let relative = path.slice("_data/".length);
+    let slash = relative.indexOf("/");
+    let name = slash === -1 ? relative.slice(0, -".yaml".length) : relative.slice(0, slash);
+    let paths = sources.get(name);
+    if (paths === undefined) {
+      sources.set(name, [path]);
+    } else {
+      paths.push(path);
+    }
   }
-  let names = new Set<string>();
-  let rels = await walkRel(dataDir);
-  rels.filter((rel) => rel.endsWith(".yaml")).forEach((rel) => {
-    let [head, ...tail] = rel.split("/");
-    if (!head) {
-      return;
-    }
-    if (tail.length === 0) {
-      names.add(head.replace(/\.yaml$/, ""));
-      return;
-    }
-    names.add(head);
-  });
-  return [...names].sort();
+  return sources;
 }
 
 async function loadDataSource(
   contentDir: string,
-  sourceName: string,
+  paths: string[],
 ): Promise<{ value: Record<string, unknown>; dependencies: ManifestDependency[] }> {
-  let value: Record<string, unknown> = {};
+  let value = new Map<string, unknown>();
   let dependencies: ManifestDependency[] = [];
-  let sourceFile = join(contentDir, "_data", `${sourceName}.yaml`);
-  if (await Bun.file(sourceFile).exists()) {
-    mergeDataMapping(value, await readDataMapping(sourceFile, [`_data/${sourceName}.yaml`]));
-    dependencies.push(dependency("content-data", `_data/${sourceName}.yaml`, "content"));
+  for (const path of [...paths].sort()) {
+    mergeDataMapping(value, await readDataMapping(join(contentDir, path), [path]), dependencies, path);
   }
-
-  let sourceDir = join(contentDir, "_data", sourceName);
-  if (await directoryExists(sourceDir)) {
-    let rels = (await walkRel(sourceDir)).filter((rel) => rel.endsWith(".yaml")).sort();
-    await Promise.all(rels.map(async (rel) => {
-      let path = join(sourceDir, rel);
-      let sourceRel = `_data/${sourceName}/${rel}`;
-      mergeDataMapping(value, await readDataMapping(path, [sourceRel]));
-      dependencies.push(dependency("content-data", sourceRel, "content"));
-    }));
-  }
-
-  return { value, dependencies: sortedDependencies(dependencies) };
+  return { value: Object.fromEntries(value), dependencies: sortedDependencies(dependencies) };
 }
 
 async function readDataMapping(path: string, rels: string[]): Promise<Record<string, unknown>> {
@@ -207,22 +163,28 @@ async function readDataMapping(path: string, rels: string[]): Promise<Record<str
   return parsed.data;
 }
 
-function mergeDataMapping(target: Record<string, unknown>, source: Record<string, unknown>): void {
+function mergeDataMapping(
+  target: Map<string, unknown>,
+  source: Record<string, unknown>,
+  dependencies: ManifestDependency[],
+  path: string,
+): void {
+  if (Object.keys(source).length === 0) {
+    dependencies.push(dependency("content-data", path, "content"));
+  }
   for (let [key, value] of Object.entries(source)) {
-    if (Object.hasOwn(target, key)) {
-      throw new BuildError("config", ["_data"], `duplicate data key '${key}'`);
+    if (target.has(key)) {
+      let previous = dependencies.find((dep) => dep.key === key);
+      if (previous === undefined) {
+        throw new Error(`missing provenance for data key ${key}`);
+      }
+      throw new BuildError("config", [previous.path, path], `duplicate data key '${key}'`);
     }
-    target[key] = value;
+    target.set(key, value);
+    dependencies.push(dependency("content-data", path, "content", key));
   }
 }
 
-/**
- * Extract MathJax macros live by running the bundled extractor over the macro
- * manifest. The macros are generated every build from the canonical LaTeX
- * source — never read from a stored copy. Fails loudly (BuildError) if uv, the
- * script, the manifest, or any listed macro file is missing, or if the output
- * is not a valid MathJax macro map. There is no silent empty fallback.
- */
 async function generateMathMacros(
   manifestPath: string,
   pandocDir: string,
@@ -282,29 +244,46 @@ interface ManifestDependencyContext {
   siteFilters: SiteConfig["filters"];
 }
 
-/**
- * Full pipeline (O4-O7): scan, classify, validate, route, collision check,
- * nav validation, render pages via pandoc, copy assets/opaque trees
- * byte-identically, write site-manifest.json into outDir, then return the
- * manifest. Any failure throws BuildError and leaves no partial outDir.
- */
+interface IslandArtifactInputs {
+  blogPosts: Omit<PostMeta, "excerpt">[];
+  rendered: Map<string, string>;
+  dataSources: DataSourceMap;
+  dependencies: ManifestDependencyContext;
+}
+
+type PreviousOutput =
+  | { kind: "moved"; backup: string }
+  | { kind: "absent" };
+
 export async function build(opts: BuildOptions): Promise<Manifest> {
+  return (await buildResult(opts, false)).manifest;
+}
+
+export async function buildWithPandocConfig(opts: BuildOptions) {
+  const result = await buildResult(opts, true);
+  if (result.status === null) {
+    throw new Error("missing pandoc-config observation");
+  }
+  return { status: result.status, changed: result.changed };
+}
+
+async function buildResult(opts: BuildOptions, observePandocConfig: boolean) {
   let { contentDir, pandocDir, outDir } = opts;
   let config = await loadSiteConfig(contentDir, pandocDir);
-  let relPaths = await scanContent(contentDir);
+  let relPaths = await scanFiles(contentDir);
   let classified = await classifyFiles(contentDir, relPaths, config);
   let plan = await planBuild(contentDir, classified, config);
-  let generated: GeneratedEntry[] = [];
   let nav = await loadNavigation(contentDir);
   let appConfig = await loadAppConfig();
-  let dataSources = await loadDataSources(contentDir);
+  const status = observePandocConfig
+    ? await pandocConfigStatus(appConfig.pandocHome, contentDir)
+    : null;
+  const before =
+    status?.version != null ? await pandocConfigInputState(appConfig.pandocHome) : null;
+  let dataSources = await loadDataSources(contentDir, relPaths);
   let dependencyContext = await manifestDependencyContext(contentDir, pandocDir, appConfig.mathjaxMacroManifest, config, dataSources);
-  let manifest: Manifest = {
-    schemaVersion: 2,
-    routes: plan.pages.map((page) => routeWithDependencies(page, dependencyContext)),
-    passthrough: plan.passthrough.map((entry) => passthroughWithDependencies(entry)),
-    generated,
-  };
+  let routes = plan.pages.map((page) => routeWithDependencies(page, dependencyContext));
+  let passthrough = plan.passthrough.map((entry) => passthroughWithDependencies(entry));
   let mathMacros = await generateMathMacros(appConfig.mathjaxMacroManifest, pandocDir);
   let postCtx = buildPostContext(plan.blogPosts);
   let rendered = await renderPlannedPages(plan.pages, {
@@ -321,27 +300,44 @@ export async function build(opts: BuildOptions): Promise<Manifest> {
   });
   let islandUsage = discoverIslandUsage(rendered);
 
-  // ---- write phase: stage into a temp dir, then atomically swap into outDir ----
   let staging = `${outDir}.staging-${process.pid}-${Date.now()}`;
   await rm(staging, { recursive: true, force: true });
   await mkdir(staging, { recursive: true });
-  await writeRenderedPages(staging, rendered);
-  await copyPassthroughEntries(contentDir, staging, plan.passthrough);
-  await emitThemeAssets(pandocDir, staging, generated);
-  await emitIslandArtifacts(staging, islandUsage, config.islands, { contentDir, pandocDir }, {
-    blogPosts: plan.blogPosts,
-    rendered,
-    dataSources: dataSources.values,
-    generated,
-    dependencies: dependencyContext,
-  });
+  try {
+    await writeRenderedPages(staging, rendered);
+    await copyPassthroughEntries(contentDir, staging, plan.passthrough);
+    let themeGenerated = await emitThemeAssets(pandocDir, staging);
+    let islandGenerated = await emitIslandArtifacts(staging, islandUsage, config.islands, { contentDir, pandocDir }, {
+      blogPosts: plan.blogPosts,
+      rendered,
+      dataSources: dataSources.values,
+      dependencies: dependencyContext,
+    });
+    let generated = [...themeGenerated, ...islandGenerated].sort((a, b) =>
+      generatedEntryKey(a).localeCompare(generatedEntryKey(b))
+    );
+    let manifest: Manifest = {
+      schemaVersion: 2,
+      routes,
+      passthrough,
+      generated,
+    };
 
-  generated.sort((a, b) => generatedEntryKey(a).localeCompare(generatedEntryKey(b)));
-  await writeFile(join(staging, "site-manifest.json"), JSON.stringify(manifest), "utf8");
-  await rm(outDir, { recursive: true, force: true });
-  await rename(staging, outDir);
-
-  return manifest;
+    await writeFile(join(staging, "site-manifest.json"), JSON.stringify(manifest), "utf8");
+    const after =
+      status?.version != null ? await pandocConfigInputState(appConfig.pandocHome) : null;
+    const changed =
+      status?.version != null &&
+      (before === null ||
+        after === null ||
+        before.version !== status.version ||
+        before.version !== after.version ||
+        before.fingerprint !== after.fingerprint);
+    await replaceOutputTree(staging, outDir);
+    return { manifest, status, changed };
+  } finally {
+    await rm(staging, { recursive: true, force: true });
+  }
 }
 
 async function planBuild(
@@ -428,7 +424,7 @@ function routeWithDependencies(page: PlannedPage, context: ManifestDependencyCon
       ),
       ...context.siteConfigDependencies,
       ...(context.navDependency ? [context.navDependency] : []),
-      ...(context.dataDependencies.items === undefined ? [] : context.dataDependencies.items),
+      ...Object.values(context.dataDependencies).flat(),
       context.macroManifestDependency,
     ]),
   };
@@ -447,9 +443,9 @@ function appendBlogPost(
   url: string,
   relPath: string,
   pageType: PageType,
-): boolean {
+): void {
   if (pageType.feed !== "blog") {
-    return true;
+    return;
   }
   if (!meta.date) {
     throw new BuildError("schema", [relPath], "blog-post page missing required date");
@@ -463,7 +459,6 @@ function appendBlogPost(
     categories: optionalStringList(meta.categories),
     dateLong: formatDate(meta.date),
   });
-  return true;
 }
 
 function buildPostContext(blogPosts: Omit<PostMeta, "excerpt">[]): Map<string, Record<string, unknown>> {
@@ -526,82 +521,65 @@ async function renderPlannedPages(
 
 function discoverIslandUsage(rendered: Map<string, string>): IslandUsage {
   let usage: IslandUsage = new Map();
-  [...rendered.values()].forEach((html) => {
+  for (const html of rendered.values()) {
     let root = parseHtml(html);
-    // Island discovery is purely registry/attribute-driven: every island mount
-    // (built-in or content-owned) carries `data-ssg-island` naming its registry
-    // entry and an optional `data-ssg-data-key`. No component name is special-
-    // cased here, so a site can register and unify its own listing islands
-    // without editing the kernel (decouples blog-index/collection identity from
-    // the discovery pass — see dzackgarza/pandoc-ssg#2, #3).
-    root.querySelectorAll("[data-ssg-island]").forEach((mount) => {
+    for (const mount of root.querySelectorAll("[data-ssg-island]")) {
       let island = mount.getAttribute("data-ssg-island");
       if (island) {
-        let dataKey = mount.getAttribute("data-ssg-data-key");
-        addIslandUsage(usage, island, dataKey === null || dataKey === undefined ? "" : dataKey);
+        addIslandUsage(usage, island, mount.getAttribute("data-ssg-data-key") ?? "");
       }
-      return true;
-    });
-    return true;
-  });
+    }
+  }
   return usage;
 }
 
-function addIslandUsage(usage: IslandUsage, island: string, dataKey: string): boolean {
+function addIslandUsage(usage: IslandUsage, island: string, dataKey: string): void {
   let keys = usage.get(island);
   if (!keys) {
     keys = new Set<string>();
     usage.set(island, keys);
   }
   keys.add(dataKey);
-  return true;
 }
 
-async function writeRenderedPages(staging: string, rendered: Map<string, string>): Promise<boolean> {
+async function writeRenderedPages(staging: string, rendered: Map<string, string>): Promise<void> {
   await Promise.all([...rendered.entries()].map(async ([output, html]) => {
     let dest = join(staging, output);
     await mkdir(dirname(dest), { recursive: true });
     await writeFile(dest, html, "utf8");
-    return true;
   }));
-  return true;
 }
 
 async function copyPassthroughEntries(
   contentDir: string,
   staging: string,
   passthrough: PassthroughEntry[],
-): Promise<boolean> {
+): Promise<void> {
   await Promise.all(passthrough.map(async (entry) => {
     let src = join(contentDir, entry.source);
     let dest = join(staging, entry.output);
     await mkdir(dirname(dest), { recursive: true });
     await copyFile(src, dest);
-    return true;
   }));
-  return true;
 }
 
 async function emitThemeAssets(
   pandocDir: string,
   staging: string,
-  generated: GeneratedEntry[],
-): Promise<boolean> {
-  let themeAssetRels = (await walkRel(join(pandocDir, "assets"))).sort();
-  await Promise.all(themeAssetRels.map(async (rel) => {
+): Promise<GeneratedEntry[]> {
+  let themeAssetRels = await scanFiles(join(pandocDir, "assets"));
+  return await Promise.all(themeAssetRels.map(async (rel): Promise<GeneratedEntry> => {
     let src = join(pandocDir, "assets", rel);
     let output = `assets/${rel}`;
     let dest = join(staging, output);
     await mkdir(dirname(dest), { recursive: true });
     await copyFile(src, dest);
-    generated.push({
+    return {
       output,
       kind: "theme",
       dependencies: sortedDependencies([dependency("theme-asset", output, "pandoc")]),
-    });
-    return true;
+    };
   }));
-  return true;
 }
 
 async function emitIslandArtifacts(
@@ -609,21 +587,16 @@ async function emitIslandArtifacts(
   usage: IslandUsage,
   islands: Record<string, IslandEntry>,
   roots: { contentDir: string; pandocDir: string },
-  data: {
-    blogPosts: Omit<PostMeta, "excerpt">[];
-    rendered: Map<string, string>;
-    dataSources: DataSourceMap;
-    generated: GeneratedEntry[];
-    dependencies: ManifestDependencyContext;
-  },
-): Promise<boolean> {
-  for (const name of [...usage.keys()].sort()) {
+  data: IslandArtifactInputs,
+): Promise<GeneratedEntry[]> {
+  let generated: GeneratedEntry[] = [];
+  for (const [name, dataKeys] of [...usage.entries()].sort(([left], [right]) => left.localeCompare(right))) {
     let island = islands[name];
     if (!island) {
       throw new BuildError("config", ["registry.toml"], `used island ${name} is not registered`);
     }
-    await emitIslandData(staging, name, island, requiredUsage(usage, name), data);
-    data.generated.push({
+    generated.push(...await emitIslandData(staging, name, island, dataKeys, data));
+    generated.push({
       output: await buildIsland(island, staging, roots),
       kind: "island",
       dependencies: sortedDependencies([
@@ -632,7 +605,7 @@ async function emitIslandArtifacts(
       ]),
     });
   }
-  return true;
+  return generated;
 }
 
 async function emitIslandData(
@@ -640,52 +613,47 @@ async function emitIslandData(
   name: string,
   island: IslandEntry,
   dataKeys: Set<string>,
-  data: {
-    blogPosts: Omit<PostMeta, "excerpt">[];
-    rendered: Map<string, string>;
-    dataSources: DataSourceMap;
-    generated: GeneratedEntry[];
-    dependencies: ManifestDependencyContext;
-  },
-): Promise<boolean> {
-  if (!island.dataOutput) {
-    return true;
+  data: IslandArtifactInputs,
+): Promise<GeneratedEntry[]> {
+  let dataOutput = island.dataOutput;
+  if (dataOutput === undefined) {
+    if (island.dataSource !== undefined) {
+      throw new BuildError("config", ["registry.toml"], `island ${name} declares dataSource without dataOutput`);
+    }
+    return [];
   }
   if (island.dataSource === "blog-posts") {
-    await writeGeneratedJson(
+    return [await writeGeneratedJson(
       staging,
-      islandOutput(island.dataOutput, ""),
+      islandOutput(dataOutput, ""),
       renderedPostData(data.blogPosts, data.rendered),
-      data.generated,
       [
         ...data.dependencies.siteConfigDependencies,
         data.dependencies.macroManifestDependency,
         ...data.blogPosts.map((post) => dependency("source-page", post.source, "content")),
       ],
-    );
-    return true;
+    )];
   }
-  if (island.dataSource) {
+  if (island.dataSource !== undefined) {
     let keys = [...dataKeys].filter((key) => key !== "").sort();
     if (keys.length === 0) {
       throw new BuildError("config", ["registry.toml"], `island ${name} needs a data key`);
     }
     let sourceData = data.dataSources[island.dataSource];
     let sourceDependencies = data.dependencies.dataDependencies[island.dataSource];
-    sourceData = sourceData === undefined ? {} : sourceData;
-    sourceDependencies = sourceDependencies === undefined ? [] : sourceDependencies;
-    await Promise.all(keys.map(async (key) => {
+    if (!Object.hasOwn(data.dataSources, island.dataSource) || sourceData === undefined || sourceDependencies === undefined) {
+      throw new BuildError("config", ["_data"], `${name}: unknown data source '${island.dataSource}'`);
+    }
+    return await Promise.all(keys.map(async (key) => {
       let itemData = sourceData[key];
-      if (typeof itemData === "undefined") {
+      if (!Object.hasOwn(sourceData, key) || typeof itemData === "undefined") {
         throw new BuildError("config", ["_data"], `${name}: unknown ${island.dataSource} data key '${key}'`);
       }
-      await writeGeneratedJson(staging, islandOutput(island.dataOutput!, key), itemData, data.generated, [
+      return await writeGeneratedJson(staging, islandOutput(dataOutput, key), itemData, [
         ...data.dependencies.siteConfigDependencies,
-        ...sourceDependencies,
+        ...sourceDependencies.filter((dep) => dep.key === key),
       ]);
-      return true;
     }));
-    return true;
   }
   throw new BuildError("config", ["registry.toml"], `island ${name} declares dataOutput without dataSource`);
 }
@@ -701,8 +669,6 @@ function renderedPostData(
       if (!html) {
         throw new Error(`no rendered HTML for post ${post.url}`);
       }
-      // Construct the public shape explicitly — `source` is internal manifest
-      // metadata and must not leak into the client-facing posts.json.
       return {
         title: post.title,
         date: post.date,
@@ -719,26 +685,58 @@ async function writeGeneratedJson(
   staging: string,
   output: string,
   data: unknown,
-  generated: GeneratedEntry[],
   dependencies: ManifestDependency[],
-): Promise<boolean> {
+): Promise<GeneratedEntry> {
   let dest = join(staging, output);
   await mkdir(dirname(dest), { recursive: true });
   await writeFile(dest, JSON.stringify(data), "utf8");
-  generated.push({ output, kind: "data", dependencies: sortedDependencies(dependencies) });
-  return true;
+  return { output, kind: "data", dependencies: sortedDependencies(dependencies) };
+}
+
+async function replaceOutputTree(staging: string, outDir: string): Promise<void> {
+  let previous = await movePreviousOutput(outDir, `${outDir}.backup-${process.pid}-${Date.now()}`);
+  try {
+    await rename(staging, outDir);
+  } catch (activationError) {
+    if (previous.kind === "moved") {
+      await restorePreviousOutput(previous.backup, outDir, activationError);
+    }
+    throw activationError;
+  }
+  if (previous.kind === "moved") {
+    await rm(previous.backup, { recursive: true, force: true });
+  }
+}
+
+async function movePreviousOutput(outDir: string, backup: string): Promise<PreviousOutput> {
+  try {
+    await rename(outDir, backup);
+    return { kind: "moved", backup };
+  } catch (error) {
+    if (isNoEntryError(error)) {
+      return { kind: "absent" };
+    }
+    throw error;
+  }
+}
+
+async function restorePreviousOutput(backup: string, outDir: string, activationError: unknown): Promise<void> {
+  try {
+    await rename(backup, outDir);
+  } catch (restoreError) {
+    throw new AggregateError(
+      [activationError, restoreError],
+      `failed to activate staged output at ${outDir}; previous output remains at ${backup}`,
+    );
+  }
+}
+
+function isNoEntryError(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT";
 }
 
 function islandOutput(template: string, key: string): string {
   return template.replaceAll("{key}", key);
-}
-
-function requiredUsage(usage: IslandUsage, name: string): Set<string> {
-  let dataKeys = usage.get(name);
-  if (!dataKeys) {
-    throw new Error(`island usage missing for ${name}`);
-  }
-  return dataKeys;
 }
 
 function dependency(
@@ -772,7 +770,6 @@ function sortedDependencies(dependencies: ManifestDependency[]): ManifestDepende
   let byKey = new Map<string, ManifestDependency>();
   dependencies.forEach((dep) => {
     byKey.set(dependencyKey(dep), dep);
-    return true;
   });
   return [...byKey.values()].sort((a, b) => dependencyKey(a).localeCompare(dependencyKey(b)));
 }
@@ -793,20 +790,6 @@ function requiredIndex<T>(items: T[], index: number, label: string): T {
   return item;
 }
 
-/** POSIX paths of every file under `root`, recursively (relative to `root`). */
-async function walkRel(root: string): Promise<string[]> {
-  let glob = new Bun.Glob("**/*");
-  return await Array.fromAsync(glob.scan({ cwd: root, dot: true, onlyFiles: true }));
-}
-
-async function directoryExists(path: string): Promise<boolean> {
-  if (!existsSync(path)) {
-    return false;
-  }
-  return (await stat(path)).isDirectory();
-}
-
-/** True for the file classes copied verbatim into dist ("asset" or "opaque"). */
 function isPassthroughClass(fileClass: ClassifiedFile["class"]): boolean {
   if (fileClass === "asset") {
     return true;
@@ -814,7 +797,6 @@ function isPassthroughClass(fileClass: ClassifiedFile["class"]): boolean {
   return fileClass === "opaque";
 }
 
-/** Passthrough copies: every "asset" and "opaque" file (reserved never copied). */
 function passthroughEntries(classified: ClassifiedFile[]) {
   return classified
     .filter((f) => isPassthroughClass(f.class))

@@ -1,6 +1,3 @@
-# -d . keeps QC running against this repo: bare `just -f` would set the
-# working directory to ~/ai-review-ci/justfiles and preflight the wrong tree.
-# ai-review-ci contract variables consumed by doctor and workflow installers.
 ai_review_ci_schema_version := "1"
 ai_review_ci_profile := "bun"
 ai_review_ci_ref := "main"
@@ -12,13 +9,14 @@ ai_review_ci_default_branch := "main"
 test:
     @just -f ~/ai-review-ci/justfiles/bun.just -d . test
 
-test-ci:
-    @just -f ~/ai-review-ci/justfiles/bun.just -d . test-ci
-
-# Run the fast commit check; the commit hook runs this
+[doc("Run commit-tier Bun QC through the central implementation.")]
 test-commit:
     @just -f ~/ai-review-ci/justfiles/bun.just -d . test-commit
 
-# Run the fast push check; the push hook runs this
+[doc("Run the full Bun test suite before pushing.")]
 test-push:
     @just -f ~/ai-review-ci/justfiles/bun.just -d . test-push
+
+[doc("Run CI acceptance QC through the central implementation.")]
+test-ci:
+    @just -f ~/ai-review-ci/justfiles/bun.just -d . test-ci

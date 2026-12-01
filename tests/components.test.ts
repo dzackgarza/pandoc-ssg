@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "../src/build.ts";
+import { expectBuildError } from "./expect-build-error.ts";
 
 const FIXTURES = join(import.meta.dir, "fixtures", "site");
 const PANDOC_DIR = join(import.meta.dir, "..", "pandoc");
@@ -12,25 +13,6 @@ function freshOutDir(): Promise<string> {
   return mkdtemp(join(tmpdir(), "ssg-out-"));
 }
 
-type CapturedRejection = { rejected: true; error: unknown } | { rejected: false };
-
-async function captureRejection(promise: Promise<unknown>): Promise<CapturedRejection> {
-  let result: CapturedRejection;
-  try {
-    await promise;
-    result = { rejected: false };
-  } catch (error) {
-    result = { rejected: true, error };
-  }
-  return result;
-}
-
-/**
- * Component filter (data-backed fenced-div components). The `/writing/` page's
- * feature rows are the motivating case: a `::: {.component type="feature-row"
- * items="X"}` div must expand to a card grid built from _data/items.yaml,
- * with each card's markdown excerpt rendered to HTML.
- */
 describe("component filter: feature-row expands from _data/items.yaml", () => {
   let html: string;
   let outDir: string;
@@ -47,7 +29,6 @@ describe("component filter: feature-row expands from _data/items.yaml", () => {
 
   test("emits a feature-row container, not an empty component div", () => {
     expect(html).toContain('class="feature-row"');
-    // the placeholder div must have been consumed, not passed through verbatim
     expect(html).not.toContain('type="feature-row"');
   });
 
@@ -59,7 +40,6 @@ describe("component filter: feature-row expands from _data/items.yaml", () => {
   });
 
   test("card excerpt is rendered as markdown, not emitted verbatim", () => {
-    // *Prof X, Fall 2020* must become emphasis, and the [PDF](url) a real link
     expect(html).toContain("<em>Prof X, Fall 2020</em>");
     expect(html).toContain('href="https://example.com/a.pdf"');
     expect(html).not.toContain("*Prof X, Fall 2020*");
@@ -86,7 +66,6 @@ describe("component filter: media-gallery renders a static media grid from _data
 
   test("emits a media-gallery container, not an empty component div", () => {
     expect(html).toContain('class="media-gallery"');
-    // the placeholder div must have been consumed, not passed through verbatim
     expect(html).not.toContain('type="media-gallery"');
   });
 
@@ -113,7 +92,6 @@ describe("component filter: media-gallery renders a static media grid from _data
 
   test("item tags are carried as a data attribute, not as an interactive filter", () => {
     expect(html).toContain('data-tags="hand-drawn topology"');
-    // static component: no island bundle is referenced (no client-side filter)
     expect(html).not.toContain("assets/islands");
   });
 
@@ -126,10 +104,7 @@ describe("component filter: a media-gallery item with an unknown type fails the 
   test("rejects with BuildError kind=pandoc", async () => {
     const outDir = await freshOutDir();
     const badMedia = join(FIXTURES, "components", "bad-media");
-    expect(await captureRejection(build({ contentDir: badMedia, pandocDir: PANDOC_DIR, outDir }))).toMatchObject({
-      rejected: true,
-      error: { name: "BuildError", kind: "pandoc" },
-    });
+    await expectBuildError(build({ contentDir: badMedia, pandocDir: PANDOC_DIR, outDir }), { kind: "pandoc" });
     await rm(outDir, { recursive: true, force: true });
   });
 });
@@ -150,7 +125,6 @@ describe("component filter: link-group renders a curated external link list", ()
 
   test("emits a link-group section, not an empty component div", () => {
     expect(html).toContain('class="link-group"');
-    // the placeholder div must have been consumed, not passed through verbatim
     expect(html).not.toContain('type="link-group"');
   });
 
@@ -179,10 +153,7 @@ describe("component filter: a link-group with an unknown items key fails the bui
   test("rejects with BuildError kind=pandoc", async () => {
     const outDir = await freshOutDir();
     const badLinks = join(FIXTURES, "components", "bad-linkgroup");
-    expect(await captureRejection(build({ contentDir: badLinks, pandocDir: PANDOC_DIR, outDir }))).toMatchObject({
-      rejected: true,
-      error: { name: "BuildError", kind: "pandoc" },
-    });
+    await expectBuildError(build({ contentDir: badLinks, pandocDir: PANDOC_DIR, outDir }), { kind: "pandoc" });
     await rm(outDir, { recursive: true, force: true });
   });
 });
@@ -191,10 +162,7 @@ describe("component filter: a link-group link with no href fails the build", () 
   test("rejects with BuildError kind=pandoc", async () => {
     const outDir = await freshOutDir();
     const badLinks = join(FIXTURES, "components", "bad-linkgroup-nohref");
-    expect(await captureRejection(build({ contentDir: badLinks, pandocDir: PANDOC_DIR, outDir }))).toMatchObject({
-      rejected: true,
-      error: { name: "BuildError", kind: "pandoc" },
-    });
+    await expectBuildError(build({ contentDir: badLinks, pandocDir: PANDOC_DIR, outDir }), { kind: "pandoc" });
     await rm(outDir, { recursive: true, force: true });
   });
 });
@@ -215,14 +183,12 @@ describe("component filter: timeline expands to a dated list from _data/items.ya
 
   test("emits a timeline container, not an empty component div", () => {
     expect(html).toContain('class="timeline"');
-    // the placeholder div must have been consumed, not passed through verbatim
     expect(html).not.toContain('type="timeline"');
   });
 
   test("renders one entry per data item in authored (not re-sorted) order", () => {
     const entries = html.split('class="timeline__entry"').length - 1;
     expect(entries).toBe(2);
-    // demo-timeline lists Fall 2024 before Spring 2024; order is preserved
     expect(html.indexOf("Fall 2024")).toBeLessThan(html.indexOf("Spring 2024"));
   });
 
@@ -241,7 +207,6 @@ describe("component filter: timeline expands to a dated list from _data/items.ya
   });
 
   test("an entry without a detail still renders its title and no broken empty link", () => {
-    // the second entry (Spring 2024) has no detail field
     expect(html).toContain("<em>Number Theory</em>");
     expect(html).not.toContain('href=""');
   });
@@ -251,10 +216,7 @@ describe("component filter: a timeline with an unknown items key fails the build
   test("rejects with BuildError kind=pandoc", async () => {
     const outDir = await freshOutDir();
     const badTimeline = join(FIXTURES, "components", "bad-timeline");
-    expect(await captureRejection(build({ contentDir: badTimeline, pandocDir: PANDOC_DIR, outDir }))).toMatchObject({
-      rejected: true,
-      error: { name: "BuildError", kind: "pandoc" },
-    });
+    await expectBuildError(build({ contentDir: badTimeline, pandocDir: PANDOC_DIR, outDir }), { kind: "pandoc" });
     await rm(outDir, { recursive: true, force: true });
   });
 });
@@ -263,10 +225,7 @@ describe("component filter: a timeline entry with no date fails the build", () =
   test("rejects with BuildError kind=pandoc", async () => {
     const outDir = await freshOutDir();
     const badTimeline = join(FIXTURES, "components", "bad-timeline-nodate");
-    expect(await captureRejection(build({ contentDir: badTimeline, pandocDir: PANDOC_DIR, outDir }))).toMatchObject({
-      rejected: true,
-      error: { name: "BuildError", kind: "pandoc" },
-    });
+    await expectBuildError(build({ contentDir: badTimeline, pandocDir: PANDOC_DIR, outDir }), { kind: "pandoc" });
     await rm(outDir, { recursive: true, force: true });
   });
 });
@@ -287,7 +246,6 @@ describe("component filter: papers expands to a bibliographic list from _data/it
 
   test("emits a papers list, not an empty component div", () => {
     expect(html).toContain('class="papers"');
-    // the placeholder div must have been consumed, not passed through verbatim
     expect(html).not.toContain('type="papers"');
   });
 
@@ -304,7 +262,6 @@ describe("component filter: papers expands to a bibliographic list from _data/it
 
   test("meta line joins present fields with a middot in authors·year·venue order", () => {
     expect(html).toContain("Alexeev, Engel, Garza, Schaffler · 2025 · Nagoya Math. J. 259");
-    // absent fields must not produce empty or doubled separators
     expect(html).not.toContain(" ·  · ");
   });
 
@@ -321,12 +278,10 @@ describe("component filter: papers expands to a bibliographic list from _data/it
     expect(html).toContain('class="abstract-toggle"');
     expect(html).toContain("<details");
     expect(html).toContain("<summary");
-    // abstract markdown is rendered, not emitted verbatim
     expect(html).toContain("<em>stable pair</em>");
   });
 
   test("a paper with no abstract emits no details element", () => {
-    // only the first paper has an abstract; the second must not add a <details>
     const details = html.split("<details").length - 1;
     expect(details).toBe(1);
   });
@@ -336,10 +291,7 @@ describe("component filter: a papers list with an unknown items key fails the bu
   test("rejects with BuildError kind=pandoc", async () => {
     const outDir = await freshOutDir();
     const badPapers = join(FIXTURES, "components", "bad-papers");
-    expect(await captureRejection(build({ contentDir: badPapers, pandocDir: PANDOC_DIR, outDir }))).toMatchObject({
-      rejected: true,
-      error: { name: "BuildError", kind: "pandoc" },
-    });
+    await expectBuildError(build({ contentDir: badPapers, pandocDir: PANDOC_DIR, outDir }), { kind: "pandoc" });
     await rm(outDir, { recursive: true, force: true });
   });
 });
@@ -348,10 +300,7 @@ describe("component filter: a paper entry with no title fails the build", () => 
   test("rejects with BuildError kind=pandoc", async () => {
     const outDir = await freshOutDir();
     const badPapers = join(FIXTURES, "components", "bad-papers-notitle");
-    expect(await captureRejection(build({ contentDir: badPapers, pandocDir: PANDOC_DIR, outDir }))).toMatchObject({
-      rejected: true,
-      error: { name: "BuildError", kind: "pandoc" },
-    });
+    await expectBuildError(build({ contentDir: badPapers, pandocDir: PANDOC_DIR, outDir }), { kind: "pandoc" });
     await rm(outDir, { recursive: true, force: true });
   });
 });
@@ -373,7 +322,6 @@ describe("component filter: video embeds a provider iframe", () => {
   test("expands to a youtube embed iframe carrying the video id", () => {
     expect(html).toContain('src="https://www.youtube.com/embed/zRPa-VAvl6Q"');
     expect(html).toContain("<iframe");
-    // the placeholder div must have been consumed, not passed through verbatim
     expect(html).not.toContain('type="video"');
   });
 
@@ -386,10 +334,7 @@ describe("component filter: an unknown video provider fails the build", () => {
   test("rejects with BuildError kind=pandoc", async () => {
     const outDir = await freshOutDir();
     const badVideo = join(FIXTURES, "components", "bad-video");
-    expect(await captureRejection(build({ contentDir: badVideo, pandocDir: PANDOC_DIR, outDir }))).toMatchObject({
-      rejected: true,
-      error: { name: "BuildError", kind: "pandoc" },
-    });
+    await expectBuildError(build({ contentDir: badVideo, pandocDir: PANDOC_DIR, outDir }), { kind: "pandoc" });
     await rm(outDir, { recursive: true, force: true });
   });
 });
@@ -398,10 +343,7 @@ describe("component filter: unknown component type fails the build", () => {
   test("an unregistered component type rejects with BuildError kind=pandoc", async () => {
     const outDir = await freshOutDir();
     const badContent = join(FIXTURES, "components", "bad-content");
-    expect(await captureRejection(build({ contentDir: badContent, pandocDir: PANDOC_DIR, outDir }))).toMatchObject({
-      rejected: true,
-      error: { name: "BuildError", kind: "pandoc" },
-    });
+    await expectBuildError(build({ contentDir: badContent, pandocDir: PANDOC_DIR, outDir }), { kind: "pandoc" });
     await rm(outDir, { recursive: true, force: true });
   });
 });
@@ -442,4 +384,49 @@ describe("component registry: content-owned Lua handlers", () => {
     );
     await rm(outDir, { recursive: true, force: true });
   });
+  test("arbitrary split data namespaces preserve exact generated key provenance", async () => {
+    const workspace = await freshOutDir();
+    try {
+      const contentDir = join(workspace, "content");
+      const outDir = join(workspace, "out");
+      await cp(join(FIXTURES, "registry-custom-island", "content"), contentDir, { recursive: true });
+      const config = join(contentDir, "_site.toml");
+      await writeFile(config, (await readFile(config, "utf8")).replace('dataSource = "items"', 'dataSource = "research"'));
+      await rm(join(contentDir, "_data", "items.yaml"));
+      await mkdir(join(contentDir, "_data", "research"));
+      await writeFile(join(contentDir, "_data", "research.yaml"), "other: []\n");
+      await writeFile(join(contentDir, "_data", "research", "notes.yaml"), "notes:\n  - title: One\n  - title: Two\n");
+      const handlerPath = join(contentDir, "_components", "mini-list.lua");
+      const handler = (await readFile(handlerPath, "utf8"))
+        .replace("registry)", "registry, data_sources)")
+        .replace('local key = attrs.items', 'local key = attrs.items\n    if data_sources.research then assert(data_sources.research.notes[1].title == "One") end');
+      await writeFile(handlerPath, handler);
+      const manifest = await build({ contentDir, pandocDir: PANDOC_DIR, outDir });
+      expect(JSON.parse(await readFile(join(outDir, "mini", "notes.json"), "utf8"))).toEqual([
+        { title: "One" }, { title: "Two" },
+      ]);
+      const generated = manifest.generated.find((entry) => entry.output === "mini/notes.json");
+      expect(generated?.dependencies?.filter((dep) => dep.kind === "content-data")).toEqual([
+        { kind: "content-data", origin: "content", path: "_data/research/notes.yaml", key: "notes" },
+      ]);
+      expect(manifest.routes[0]?.dependencies).toContainEqual({
+        kind: "content-data", origin: "content", path: "_data/research/notes.yaml", key: "notes",
+      });
+      const previousManifest = await readFile(join(outDir, "site-manifest.json"), "utf8");
+      await writeFile(join(contentDir, "_data", "research.yaml"), "notes: []\n");
+      await expectBuildError(build({ contentDir, pandocDir: PANDOC_DIR, outDir }), {
+        kind: "config", files: ["_data/research.yaml", "_data/research/notes.yaml"],
+      });
+      expect(await readFile(join(outDir, "site-manifest.json"), "utf8")).toEqual(previousManifest);
+      await rm(join(contentDir, "_data", "research.yaml"));
+      await rm(join(contentDir, "_data", "research"), { recursive: true });
+      const failure = build({ contentDir, pandocDir: PANDOC_DIR, outDir });
+      await expectBuildError(failure, { kind: "config", files: ["_data"] });
+      expect(failure).rejects.toThrow("unknown data source 'research'");
+      expect(await readFile(join(outDir, "site-manifest.json"), "utf8")).toEqual(previousManifest);
+    } finally {
+      await rm(workspace, { recursive: true, force: true });
+    }
+  });
+
 });

@@ -61,12 +61,20 @@ pandoc-ssg verify [--content DIR] [--pandoc DIR] [--out DIR]   # build, then bro
 pandoc-ssg serve  [--out DIR] [--port N]
 pandoc-ssg deploy DIR [--content DIR] [--pandoc DIR] [--out DIR]  # build, then rsync -a --delete into DIR
 pandoc-ssg new post "Title" [--content DIR]
+pandoc-ssg pandoc-config [print|bump] [--content DIR]
 ```
 
 Defaults: `--content ./content`, `--out ./dist`, and `--pandoc` resolves to the design layer bundled with this package.
 A content repo may override `--pandoc` to supply its own templates/filters/defaults.
 The MathJax macro manifest and the pandoc tree are read from the static config (see Requirements), not flags.
 `deploy` browser-verifies the built tree and refuses to publish if any page has a rendering defect.
+
+`pandoc-config print` reports the current shared pandoc-config version and the site's
+last verified version. After verifying rendering against a committed pandoc-config
+checkout, use `pandoc-config bump` to update the site's `pandoc-config.known-good`
+marker. The bump refuses staged, unstaged, or untracked (non-ignored) changes in
+that checkout, leaves the existing marker unchanged, and asks you to commit or
+remove the changes first. Ordinary builds still use the live checkout.
 
 ## Theme ownership
 
@@ -94,6 +102,10 @@ A Markdown file is compiled only if its frontmatter opts in with `site.page: tru
 The build writes `dist/site-manifest.json` as the single contract every downstream tool consumes.
 Manifest schema v2 records deterministic dependency metadata on routes, passthrough copies, and generated artifacts so downstream tools can tell which source page, registry file, template/defaults/filter, data key, theme asset, macro manifest, or island entry produced each output.
 
+Registry path resolution and manifest provenance serve different consumers.
+Registry loading assigns the declaring source (bundled `pandoc` or site `content`) unless an entry explicitly overrides it. At runtime, `registryPath` in `src/config.ts` resolves page templates, defaults, filters and component modules against that source's root; a bundled bare HTML template name also receives the `templates/` prefix. Islands use `resolveIslandEntry` because non-content island paths are relative to the project root beside the Pandoc bundle.
+By contrast, `registryDependency` in `src/build.ts` records the registry's authored path and source, not the resolved machine-specific path. For example, a bundled template `page.html` resolves to `<pandocDir>/templates/page.html` but is recorded as `{ kind: "template", path: "page.html", origin: "pandoc" }`. A site-owned template `_templates/essay.html` resolves under the content root and keeps that path with origin `content`. Reusing the runtime resolver for manifest paths would change the portable manifest contract.
+
 ## Components and transclusion
 
 Fenced-div components expand from `_data/items.yaml`:
@@ -110,15 +122,21 @@ Fenced-div components expand from `_data/items.yaml`:
 ```
 
 Component handlers are registry entries.
-The bundled registry declares the built-ins; a content repo can add `[componentHandlers.<type>]` with either a built-in `handler` id or a content-owned Lua `module`. Custom Lua modules return a function or `{ render = function(...) }` and receive component attributes, `_data/items.yaml`, the content root, and registry metadata.
+The bundled registry declares the built-ins; a content repo can add `[componentHandlers.<type>]` with either a built-in `handler` id or a content-owned Lua `module`. Custom Lua modules return a function or `{ render = function(...) }` and receive component attributes, `_data/items.yaml`, the content root, registry metadata, and a fifth argument containing all named data sources. The items argument is nil when no items namespace exists.
+
+YAML mappings under `_data/<name>.yaml` and `_data/<name>/**/*.yaml` form a single namespace named `<name>`. Duplicate keys across files are errors naming both files. Lua filters can read the full namespace map through the JSON sidecar path in `data_path` metadata. Manifest dependencies use `content-data` with the originating path and, for a consumed entry, its exact key.
 
 Interactive islands are also registry entries.
-`[islands.<name>]` declares the entrypoint, output bundle path, optional data output path, data source, and mount name; component handlers emit `data-ssg-island="<name>"` to request the bundle and any declared generated data artifact.
+`[islands.<name>]` declares the entrypoint, output bundle path, optional data output path, data source, and mount name; component handlers emit `data-ssg-island="<name>"` to request the bundle and any declared generated data artifact. For a named YAML source, the mount supplies `data-ssg-data-key`; the registry selects the namespace and `dataOutput` substitutes `{key}`. Missing sources or keys fail the build. The reserved `blog-posts` source uses rendered post metadata.
 
 ## Development
 
 ```
 bun install
-bun test          # 164 tests, real pandoc + Playwright, no mocks
+bun run test      # complete suite, real Pandoc + Playwright; root lcov.info
 bun run types     # tsc --noEmit
 ```
+
+`tests/run.sh` discovers the top-level `tests/*.test.ts` files. Kernel tests run together with LCOV coverage at the repository root; the existing browser, CLI and screenshot suites run in separate Bun processes. New top-level tests join the coverage group automatically; only suites requiring process isolation need to be named in the runner. Any failed test invocation fails the command. For targeted development, `bun test tests/<suite>.test.ts` runs a single suite.
+
+The test preload uses the committed macro manifest with the real `~/.pandoc` toolchain, under a temporary `XDG_CONFIG_HOME`. CLI tests explicitly pass the preloaded environment to subprocesses so they use that fixture even when Bun does not inherit variables assigned after startup.
