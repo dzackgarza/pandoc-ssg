@@ -21,10 +21,6 @@ interface CItem {
   tags: string[];
 }
 
-/**
- * O20 — the collection component emits per-key data, bundles the island, and
- * expands the placeholder into a hydration mount.
- */
 describe("O20: collection island build output", () => {
   let outDir: string;
   let manifest: Manifest;
@@ -84,6 +80,11 @@ describe("O20: collection island build output", () => {
       origin: "content",
       key: "notes",
     });
+    expect(manifest.routes.find((route) => route.output === "index.html")?.dependencies).toContainEqual({
+      kind: "items-data",
+      path: "_data/items.yaml",
+      origin: "content",
+    });
     expect(island?.dependencies).toContainEqual({
       kind: "island-entry",
       path: "islands/collection/main.ts",
@@ -121,9 +122,6 @@ describe("O20: collection hydrates and filters by category/tag/search", () => {
   test(
     "typesets math in an item title via the site MathJax + macros",
     async () => {
-      // The "Sheaf cohomology of $\OO_X$" title uses the site-wide \OO macro
-      // and is injected by the island after MathJax's startup pass. It must be
-      // typeset by the same global MathJax (one math path), not left literal.
       const item = page.locator(".collection__item", { hasText: "Sheaf cohomology" });
       await item.locator(".collection__title mjx-container").waitFor({ timeout: 15000 });
       const titleText = await item.locator(".collection__title").innerText();
@@ -162,7 +160,6 @@ describe("O20: collection hydrates and filters by category/tag/search", () => {
     expect(await thumb.count()).toBe(1);
     expect(await thumb.getAttribute("src")).toBe("/talks/fukaya/thumb.png");
     expect(await thumb.getAttribute("alt")).toBe("A Fukaya category diagram");
-    // an item with no image field renders no thumbnail (clean omission)
     const noImg = page.locator(".collection__item", { hasText: "Algebraic Number Theory" });
     expect(await noImg.locator(".collection__thumb").count()).toBe(0);
   });

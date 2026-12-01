@@ -27,15 +27,12 @@ describe("O4 + O5: demo build content-mirror fidelity and rendering", () => {
       pandocDir: PANDOC_DIR,
       outDir,
     });
-    // The demo runs the tikzcd filter (LaTeX -> pdf2svg per figure) — the build
-    // is inherently ~5-6s, past bun's default 5000ms hook timeout. Give headroom.
   }, 30000);
 
   afterAll(async () => {
     await rm(outDir, { recursive: true, force: true });
   });
 
-  // ---- O4: content-mirror fidelity ----
 
   test("O4: syllabus.md/.pdf/.jpg are byte-identical to sources", async () => {
     const srcDir = join(DEMO_CONTENT, "2026", "spring", "math2250");
@@ -74,7 +71,6 @@ describe("O4 + O5: demo build content-mirror fidelity and rendering", () => {
     await expect(stat(join(outDir, "_site.toml"))).rejects.toMatchObject({ code: "ENOENT" });
   });
 
-  // ---- O5: rendering contract ----
 
   test("O5: dist/about/index.html is standalone HTML with title and converted body", async () => {
     const html = await readFile(join(outDir, "about", "index.html"), "utf8");
@@ -90,9 +86,6 @@ describe("O4 + O5: demo build content-mirror fidelity and rendering", () => {
 
   test("O5: body headings shift down one level so the metadata title is the only h1", async () => {
     const html = await readFile(join(outDir, "about", "index.html"), "utf8");
-    // The page is authored naturally — title in frontmatter, "# Section" and
-    // "## Subsection" in the body. At compile time the template injects the
-    // metadata title as the sole <h1> and the body is shifted down one level.
     const h1Matches = html.match(/<h1[\s>]/g);
     expect(h1Matches === null ? 0 : h1Matches.length).toBe(1);
     expect(html).toContain(">About</h1>");
@@ -115,19 +108,13 @@ describe("O4 + O5: demo build content-mirror fidelity and rendering", () => {
 
   test("O5: macros are extracted live from the manifest, not a vendored map", async () => {
     const html = await readFile(join(outDir, "about", "index.html"), "utf8");
-    // \Ztest exists only in the fixture .tex referenced by the manifest; its
-    // presence proves the build ran the live extractor over the manifest rather
-    // than reading a stored macro map.
     expect(html).toContain('"Ztest": "\\\\mathbb{Z}_{\\\\mathrm{test}}"');
-    // \DeclareMathOperator → \operatorname{...}; an arg-macro → [body, n] form.
     expect(html).toContain('"Spectest": "\\\\operatorname{Spec}"');
     expect(html).toContain('"pair": ["\\\\langle #1, #2 \\\\rangle",2]');
   });
 
   test("O5: display math is normalized to an align environment", async () => {
     const html = await readFile(join(outDir, "about", "index.html"), "utf8");
-    // The normalize filter wraps displayed equations in align* (the required
-    // align normalization), not bare \[ \].
     expect(html).toContain('<span class="math display">');
     expect(html).toContain("\\begin{align*}");
     expect(html).toContain("x^2 + y^2 = z^2");
@@ -136,13 +123,7 @@ describe("O4 + O5: demo build content-mirror fidelity and rendering", () => {
 
   test("O5: single-backslash \\(...\\) and \\[...\\] delimiters parse as math", async () => {
     const html = await readFile(join(outDir, "about", "index.html"), "utf8");
-    // The archived notes author display math as \[...\] and inline as \(...\).
-    // Without tex_math_single_backslash these are mangled into literal prose
-    // (e.g. "[ ... ]" with macros dropped), which no current verify check sees.
-    // Inline \(\zeta_{sb}\) must become a math-inline span, not literal text.
     expect(html).toContain('<span class="math inline">\\(\\zeta_{\\mathrm{sb}}\\)</span>');
-    // Display \[...\] must become a math-display span (normalize wraps align*),
-    // not a literal "[" before the body.
     expect(html).toContain('<span class="math display">');
     expect(html).toContain("\\xi_{\\mathrm{sb}} = \\alpha");
     expect(html).not.toContain("[\n\\xi");
@@ -158,7 +139,6 @@ describe("O4 + O5: demo build content-mirror fidelity and rendering", () => {
     expect(blogHtml).toContain("Hello World");
   });
 
-  // ---- O7: rendered nav anchors ----
 
   test("O7: rendered about page contains nav anchors with titles", async () => {
     const html = await readFile(join(outDir, "about", "index.html"), "utf8");
@@ -172,8 +152,6 @@ describe("O4 + O5: demo build content-mirror fidelity and rendering", () => {
 
   test("O7: a nav item with children renders a dropdown menu, not a flat link", async () => {
     const html = await readFile(join(outDir, "about", "index.html"), "utf8");
-    // The "More" parent has no href — it must render as a <details> dropdown
-    // wrapping its children, not as a bare anchor.
     expect(html).toContain('<details class="nav-dropdown">');
     expect(html).toContain("<summary>More</summary>");
     expect(html).toContain('href="https://example.org/wiki/"');
@@ -204,16 +182,12 @@ describe("O25: blog posts render a depth-3 table of contents; ordinary pages do 
   });
 
   test("the post-toc is a collapsible sidebar (details/summary + sidebar layout)", () => {
-    // forward-ported as a restrained collapsible sticky sidebar (CSS) — the
-    // markup carries the disclosure + the layout hook the stylesheet targets.
     expect(postHtml).toContain('class="post post--with-toc"');
     expect(postHtml).toContain("<details");
     expect(postHtml).toContain("<summary>Contents</summary>");
   });
 
   test("a level-4 heading renders in the body but is excluded from the depth-3 TOC", () => {
-    // the only thing that would link to #too-deep is the TOC; pandoc does not
-    // self-link body headings, so its absence proves the depth-3 cutoff
     expect(postHtml).toContain('id="too-deep"');
     expect(postHtml).not.toContain('href="#too-deep"');
   });
@@ -236,35 +210,25 @@ describe("O28: tikzcd blocks render to inline SVG (not dropped)", () => {
       outDir,
     });
     html = await readFile(join(outDir, "index.html"), "utf8");
-  });
+  }, 30000);
 
   afterAll(async () => {
     await rm(outDir, { recursive: true, force: true });
   });
 
   test("the \\begin{tikzcd} block becomes an inlined <svg>, not dropped prose", () => {
-    // Without the tikzcd filter, pandoc parses \begin{tikzcd} as a raw-LaTeX
-    // RawBlock and the HTML writer silently drops it. The filter must compile it
-    // (LaTeX -> SVG) and inline the result.
     expect(html).toContain('class="tikzcd');
     expect(html).toContain("<svg");
-    // the literal tikzcd source must NOT survive as text
     expect(html).not.toContain("begin{tikzcd}");
   });
 
   test("O29: amsthm fenced divs are tagged proofenv so the stylesheet can label them", () => {
-    // :::{.definition}/:::{.theorem}/:::{.remark} must be recognized by the
-    // amsthm filter (which adds `proofenv`); the env class drives the CSS label.
     expect(html).toContain('class="definition proofenv"');
     expect(html).toContain('class="theorem proofenv"');
     expect(html).toContain('class="remark proofenv"');
   });
 
   test("O30: the env label is a real selectable element at the very start of the content", () => {
-    // The fixture's definition holds loose-inline content (text + math + a
-    // diagram → pandoc emits Plain, no <p>). A CSS ::before label is
-    // non-selectable and lands before the first inline ELEMENT (the math span),
-    // not the start. The label must be a real element injected at the start.
     expect(html).toContain('<span class="thmlabel">Definition 1.1.</span>');
     const labelAt = html.indexOf('class="thmlabel">Definition 1.1.');
     const bodyAt = html.indexOf("For an object");
@@ -273,9 +237,6 @@ describe("O28: tikzcd blocks render to inline SVG (not dropped)", () => {
   });
 
   test("O31: amsthm envs are numbered section.counter within the body section", () => {
-    // The fixture's three envs (definition, theorem, remark) all sit under the
-    // single body section "# A diagram", so they number 1.1, 1.2, 1.3. The
-    // counter resets per section; proof envs stay unnumbered.
     expect(html).toContain('<span class="thmlabel">Definition 1.1.</span>');
     expect(html).toContain('<span class="thmlabel">Theorem 1.2.</span>');
     expect(html).toContain('<span class="thmlabel">Remark 1.3.</span>');
@@ -288,7 +249,6 @@ describe("generator config (XDG) is required, never defaulted", () => {
     const empty = await mkdtemp(join(tmpdir(), "ssg-noconfig-"));
     try {
       process.env.XDG_CONFIG_HOME = empty;
-      // No fallback: macros/pandoc-tree are config, so an absent config is a build error.
       const rejection = loadAppConfig();
       await expect(rejection).rejects.toThrow(BuildError);
       await expect(rejection).rejects.toMatchObject({ name: "BuildError", kind: "config" });

@@ -30,18 +30,14 @@ import type {
   SiteConfig,
 } from "./types.ts";
 
-/** Post metadata the blog-index island consumes (emitted as blog/posts.json). */
 interface PostMeta {
-  /** content-relative source file; manifest dependency metadata only */
   source: string;
   title: string;
   date: string;
   url: string;
   tags: string[];
   categories: string[];
-  /** plain-text teaser (first prose paragraph) for the blog listing */
   excerpt: string;
-  /** friendly date, e.g. "November 28, 2020" */
   dateLong: string;
 }
 
@@ -54,11 +50,6 @@ let dateFormatter = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 
-/**
- * Format a schema-validated ISO `YYYY-MM-DD` date as "Month D, YYYY". The
- * frontmatter schema already guarantees the YYYY-MM-DD shape, so an invalid
- * value here throws (RangeError) rather than degrading silently.
- */
 function formatDate(iso: string): string {
   return dateFormatter.format(new Date(iso));
 }
@@ -70,13 +61,6 @@ function optionalStringList(value: string[] | undefined): string[] {
   return value;
 }
 
-/**
- * A plain-text excerpt for the blog listing: the text of the first prose
- * paragraph of the *rendered* post (pandoc already parsed the markdown), with
- * the post header and inline math removed, truncated to ~50 words. Body prose
- * is a direct child of <article>; the date/chips live in <header>, so removing
- * the header leaves the first real paragraph.
- */
 function extractExcerpt(renderedHtml: string): string {
   let article = parseHtml(renderedHtml).querySelector("article");
   if (!article) {
@@ -97,11 +81,6 @@ function extractExcerpt(renderedHtml: string): string {
   return words.length > 50 ? `${words.slice(0, 50).join(" ")}…` : words.join(" ");
 }
 
-/**
- * gray-matter engine that parses YAML with the core schema but keeps
- * timestamps as plain strings (so `date: 2026-06-12` stays a string for the
- * schema regex) while preserving booleans and numbers.
- */
 let matterOptions = {
   engines: {
     yaml: (raw: string): object =>
@@ -117,39 +96,96 @@ let matterOptions = {
   },
 };
 
-// MathJax 3 tex.macros map: a zero-arg macro is a string body; an N-arg macro
-// is [body, argCount]. This is exactly the extractor's stdout shape.
 let macroMapShape = z.record(
   z.string(),
   z.union([z.string(), z.tuple([z.string(), z.number()])]),
 );
 
-/**
- * Load content/_data/items.yaml: the data backing data-driven components
- * (e.g. feature-row card collections). Missing file → no items. The shape is
- * intentionally open (component filters own their own field contracts); this
- * only guarantees a top-level mapping of collection-name → value.
- */
-async function loadItems(contentDir: string): Promise<Record<string, unknown>> {
-  let itemsPath = join(contentDir, "_data", "items.yaml");
-  if (!(await Bun.file(itemsPath).exists())) {
-    return {};
+type DataSourceMap = Record<string, Record<string, unknown>>;
+
+interface LoadedDataSources {
+  values: DataSourceMap;
+  dependencies: Record<string, ManifestDependency[]>;
+}
+
+async function loadDataSources(
+  contentDir: string,
+  relPaths: string[],
+): Promise<LoadedDataSources> {
+  let sources = discoverDataSourceNames(relPaths);
+  let loaded = await Promise.all([...sources].map(async ([name, paths]) => {
+    let source = await loadDataSource(contentDir, paths);
+    return { name, ...source };
+  }));
+  return {
+    values: Object.fromEntries(loaded.map(({ name, value }) => [name, value])),
+    dependencies: Object.fromEntries(loaded.map(({ name, dependencies }) => [name, dependencies])),
+  };
+}
+
+function discoverDataSourceNames(relPaths: string[]): Map<string, string[]> {
+  let sources = new Map<string, string[]>();
+  for (const path of relPaths) {
+    if (!path.startsWith("_data/") || !path.endsWith(".yaml")) {
+      continue;
+    }
+    let relative = path.slice("_data/".length);
+    let slash = relative.indexOf("/");
+    let name = slash === -1 ? relative.slice(0, -".yaml".length) : relative.slice(0, slash);
+    let paths = sources.get(name);
+    if (paths === undefined) {
+      sources.set(name, [path]);
+    } else {
+      paths.push(path);
+    }
   }
-  let raw = await readFile(itemsPath, "utf8");
+  return sources;
+}
+
+async function loadDataSource(
+  contentDir: string,
+  paths: string[],
+): Promise<{ value: Record<string, unknown>; dependencies: ManifestDependency[] }> {
+  let value = new Map<string, unknown>();
+  let dependencies: ManifestDependency[] = [];
+  for (const path of [...paths].sort()) {
+    mergeDataMapping(value, await readDataMapping(join(contentDir, path), [path]), dependencies, path);
+  }
+  return { value: Object.fromEntries(value), dependencies: sortedDependencies(dependencies) };
+}
+
+async function readDataMapping(path: string, rels: string[]): Promise<Record<string, unknown>> {
+  let raw = await readFile(path, "utf8");
   let parsed = z.record(z.string(), z.unknown()).safeParse(YAML.parse(raw));
   if (!parsed.success) {
-    throw new BuildError("config", ["_data/items.yaml"], parsed.error.message);
+    throw new BuildError("config", rels, parsed.error.message);
   }
   return parsed.data;
 }
 
-/**
- * Extract MathJax macros live by running the bundled extractor over the macro
- * manifest. The macros are generated every build from the canonical LaTeX
- * source — never read from a stored copy. Fails loudly (BuildError) if uv, the
- * script, the manifest, or any listed macro file is missing, or if the output
- * is not a valid MathJax macro map. There is no silent empty fallback.
- */
+function mergeDataMapping(
+  target: Map<string, unknown>,
+  source: Record<string, unknown>,
+  dependencies: ManifestDependency[],
+  path: string,
+): void {
+  let kind: ManifestDependency["kind"] = path === "_data/items.yaml" ? "items-data" : "content-data";
+  if (Object.keys(source).length === 0) {
+    dependencies.push(dependency(kind, path, "content"));
+  }
+  for (let [key, value] of Object.entries(source)) {
+    if (target.has(key)) {
+      let previous = dependencies.find((dep) => dep.key === key);
+      if (previous === undefined) {
+        throw new Error(`missing provenance for data key ${key}`);
+      }
+      throw new BuildError("config", [previous.path, path], `duplicate data key '${key}'`);
+    }
+    target.set(key, value);
+    dependencies.push(dependency(kind, path, "content", key));
+  }
+}
+
 async function generateMathMacros(
   manifestPath: string,
   pandocDir: string,
@@ -188,7 +224,7 @@ interface RenderInputs {
   pandocDir: string;
   nav: Awaited<ReturnType<typeof loadNavigation>>;
   mathMacros: Record<string, string | [string, number]>;
-  items: Record<string, unknown>;
+  dataSources: DataSourceMap;
   contentDir: string;
   pandocHome: string;
   postCtx: Map<string, Record<string, unknown>>;
@@ -204,7 +240,7 @@ interface ManifestDependencyContext {
   pandocDir: string;
   siteConfigDependencies: ManifestDependency[];
   navDependency?: ManifestDependency;
-  itemsDependency?: ManifestDependency;
+  dataDependencies: Record<string, ManifestDependency[]>;
   macroManifestDependency: ManifestDependency;
   siteFilters: SiteConfig["filters"];
 }
@@ -212,7 +248,7 @@ interface ManifestDependencyContext {
 interface IslandArtifactInputs {
   blogPosts: Omit<PostMeta, "excerpt">[];
   rendered: Map<string, string>;
-  items: Record<string, unknown>;
+  dataSources: DataSourceMap;
   dependencies: ManifestDependencyContext;
 }
 
@@ -220,18 +256,10 @@ type PreviousOutput =
   | { kind: "moved"; backup: string }
   | { kind: "absent" };
 
-/**
- * Full pipeline (O4–O7): scan → classify → validate → route → collision
- * check → nav validation → render pages via pandoc → copy assets/opaque
- * trees byte-identically → write site-manifest.json into outDir → return
- * the manifest. Any failure throws and leaves the previous outDir in place
- * until the staged tree is ready to become active.
- */
 export async function build(opts: BuildOptions): Promise<Manifest> {
   return (await buildResult(opts, false)).manifest;
 }
 
-/** Use the same validated build and observe provenance at its actual input boundary. */
 export async function buildWithPandocConfig(opts: BuildOptions) {
   const result = await buildResult(opts, true);
   if (result.status === null) {
@@ -253,17 +281,17 @@ async function buildResult(opts: BuildOptions, observePandocConfig: boolean) {
     : null;
   const before =
     status?.version != null ? await pandocConfigInputState(appConfig.pandocHome) : null;
-  let dependencyContext = await manifestDependencyContext(contentDir, pandocDir, appConfig.mathjaxMacroManifest, config);
+  let dataSources = await loadDataSources(contentDir, relPaths);
+  let dependencyContext = await manifestDependencyContext(contentDir, pandocDir, appConfig.mathjaxMacroManifest, config, dataSources);
   let routes = plan.pages.map((page) => routeWithDependencies(page, dependencyContext));
   let passthrough = plan.passthrough.map((entry) => passthroughWithDependencies(entry));
   let mathMacros = await generateMathMacros(appConfig.mathjaxMacroManifest, pandocDir);
-  let items = await loadItems(contentDir);
   let postCtx = buildPostContext(plan.blogPosts);
   let rendered = await renderPlannedPages(plan.pages, {
     pandocDir,
     nav,
     mathMacros,
-    items,
+    dataSources: dataSources.values,
     contentDir,
     pandocHome: appConfig.pandocHome,
     postCtx,
@@ -273,7 +301,6 @@ async function buildResult(opts: BuildOptions, observePandocConfig: boolean) {
   });
   let islandUsage = discoverIslandUsage(rendered);
 
-  // ---- write phase: stage into a temp dir, then atomically swap into outDir ----
   let staging = `${outDir}.staging-${process.pid}-${Date.now()}`;
   await rm(staging, { recursive: true, force: true });
   await mkdir(staging, { recursive: true });
@@ -284,7 +311,7 @@ async function buildResult(opts: BuildOptions, observePandocConfig: boolean) {
     let islandGenerated = await emitIslandArtifacts(staging, islandUsage, config.islands, { contentDir, pandocDir }, {
       blogPosts: plan.blogPosts,
       rendered,
-      items,
+      dataSources: dataSources.values,
       dependencies: dependencyContext,
     });
     let generated = [...themeGenerated, ...islandGenerated].sort((a, b) =>
@@ -359,6 +386,7 @@ async function manifestDependencyContext(
   pandocDir: string,
   macroManifestPath: string,
   config: SiteConfig,
+  dataSources: LoadedDataSources,
 ): Promise<ManifestDependencyContext> {
   let siteConfigDependencies = [
     dependency("site-config", "registry.toml", "pandoc"),
@@ -369,15 +397,12 @@ async function manifestDependencyContext(
   let navDependency = (await Bun.file(join(contentDir, "_data", "navigation.toml")).exists())
     ? dependency("navigation", "_data/navigation.toml", "content")
     : undefined;
-  let itemsDependency = (await Bun.file(join(contentDir, "_data", "items.yaml")).exists())
-    ? dependency("items-data", "_data/items.yaml", "content")
-    : undefined;
   return {
     contentDir,
     pandocDir,
     siteConfigDependencies: sortedDependencies(siteConfigDependencies),
     navDependency,
-    itemsDependency,
+    dataDependencies: dataSources.dependencies,
     macroManifestDependency: dependency("macro-manifest", macroManifestPath, "absolute"),
     siteFilters: config.filters,
   };
@@ -390,11 +415,19 @@ function routeWithDependencies(page: PlannedPage, context: ManifestDependencyCon
       dependency("source-page", page.relPath, "content"),
       registryDependency("template", { path: page.pageType.template, source: page.pageType.source }),
       registryDependency("defaults", { path: page.pageType.defaults, source: page.pageType.source }),
-      ...registryDependencies("filter", context.siteFilters ?? []),
-      ...registryDependencies("filter", page.pageType.filters ?? []),
+      ...registryDependencies(
+        "filter",
+        context.siteFilters === undefined || context.siteFilters === null ? [] : context.siteFilters,
+      ),
+      ...registryDependencies(
+        "filter",
+        page.pageType.filters === undefined || page.pageType.filters === null ? [] : page.pageType.filters,
+      ),
       ...context.siteConfigDependencies,
       ...(context.navDependency ? [context.navDependency] : []),
-      ...(context.itemsDependency ? [context.itemsDependency] : []),
+      ...Object.values(context.dataDependencies).flat().map((dep) =>
+        dep.kind === "items-data" ? dependency(dep.kind, dep.path, dep.origin) : dep,
+      ),
       context.macroManifestDependency,
     ]),
   };
@@ -476,7 +509,7 @@ async function renderPlannedPages(
       pageType: page.pageType,
       nav: inputs.nav,
       mathMacros: inputs.mathMacros,
-      items: inputs.items,
+      dataSources: inputs.dataSources,
       contentRoot: inputs.contentDir,
       pandocHome: inputs.pandocHome,
       siteFilters: inputs.siteFilters,
@@ -586,8 +619,8 @@ async function emitIslandData(
   data: IslandArtifactInputs,
 ): Promise<GeneratedEntry[]> {
   let dataOutput = island.dataOutput;
-  if (!dataOutput) {
-    if (island.dataSource) {
+  if (dataOutput === undefined) {
+    if (island.dataSource !== undefined) {
       throw new BuildError("config", ["registry.toml"], `island ${name} declares dataSource without dataOutput`);
     }
     return [];
@@ -604,19 +637,24 @@ async function emitIslandData(
       ],
     )];
   }
-  if (island.dataSource === "items") {
-    let keys = [...dataKeys].filter((key) => key !== "").sort();
-    if (keys.length === 0) {
-      throw new BuildError("config", ["registry.toml"], `island ${name} needs an items data key`);
+  if (island.dataSource !== undefined) {
+    let keys = [...dataKeys].sort();
+    if (keys.length === 0 || dataKeys.has("")) {
+      throw new BuildError("config", ["registry.toml"], `island ${name} needs a data key`);
+    }
+    let sourceData = data.dataSources[island.dataSource];
+    let sourceDependencies = data.dependencies.dataDependencies[island.dataSource];
+    if (!Object.hasOwn(data.dataSources, island.dataSource) || sourceData === undefined || sourceDependencies === undefined) {
+      throw new BuildError("config", ["_data"], `${name}: unknown data source '${island.dataSource}'`);
     }
     return await Promise.all(keys.map(async (key) => {
-      let itemData = data.items[key];
-      if (typeof itemData === "undefined") {
-        throw new BuildError("config", ["_data/items.yaml"], `${name}: unknown items key '${key}'`);
+      let itemData = sourceData[key];
+      if (!Object.hasOwn(sourceData, key) || typeof itemData === "undefined") {
+        throw new BuildError("config", ["_data"], `${name}: unknown ${island.dataSource} data key '${key}'`);
       }
       return await writeGeneratedJson(staging, islandOutput(dataOutput, key), itemData, [
         ...data.dependencies.siteConfigDependencies,
-        dependency("items-data", "_data/items.yaml", "content", key),
+        ...sourceDependencies.filter((dep) => dep.key === key),
       ]);
     }));
   }
@@ -634,8 +672,15 @@ function renderedPostData(
       if (!html) {
         throw new Error(`no rendered HTML for post ${post.url}`);
       }
-      let { source: _source, ...publicPost } = post;
-      return { ...publicPost, excerpt: extractExcerpt(html) };
+      return {
+        title: post.title,
+        date: post.date,
+        url: post.url,
+        tags: post.tags,
+        categories: post.categories,
+        dateLong: post.dateLong,
+        excerpt: extractExcerpt(html),
+      };
     });
 }
 
@@ -711,7 +756,10 @@ function dependency(
 }
 
 function registryDependency(kind: ManifestDependency["kind"], file: RegistryFile): ManifestDependency {
-  return dependency(kind, file.path, file.source ?? "pandoc");
+  if (file.source === undefined) {
+    throw new Error(`registry dependency missing source for ${kind}: ${file.path}`);
+  }
+  return dependency(kind, file.path, file.source);
 }
 
 function registryDependencies(
@@ -730,7 +778,7 @@ function sortedDependencies(dependencies: ManifestDependency[]): ManifestDepende
 }
 
 function dependencyKey(dep: ManifestDependency): string {
-  return [dep.kind, dep.origin, dep.path, dep.key ?? ""].join("\u0000");
+  return [dep.kind, dep.origin, dep.path, dep.key === undefined || dep.key === null ? "" : dep.key].join("\u0000");
 }
 
 function generatedEntryKey(entry: GeneratedEntry): string {
@@ -745,7 +793,6 @@ function requiredIndex<T>(items: T[], index: number, label: string): T {
   return item;
 }
 
-/** True for the file classes copied verbatim into dist ("asset" or "opaque"). */
 function isPassthroughClass(fileClass: ClassifiedFile["class"]): boolean {
   if (fileClass === "asset") {
     return true;
@@ -753,7 +800,6 @@ function isPassthroughClass(fileClass: ClassifiedFile["class"]): boolean {
   return fileClass === "opaque";
 }
 
-/** Passthrough copies: every "asset" and "opaque" file (reserved never copied). */
 function passthroughEntries(classified: ClassifiedFile[]) {
   return classified
     .filter((f) => isPassthroughClass(f.class))

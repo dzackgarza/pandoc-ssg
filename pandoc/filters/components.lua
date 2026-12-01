@@ -1,33 +1,33 @@
--- Data-backed fenced-div components.
---
--- Expands placeholders such as
---   ::: {.component type="feature-row" items="KEY"}
---   :::
--- into HTML built from content/_data/items.yaml. The kernel serializes that
--- data to a JSON sidecar and passes its path via the `items_path` metadata
--- field; this filter decodes it and renders the named component. An unknown
--- component type or a missing data key aborts the build (pandoc exits nonzero).
 
-local items = {}
+local items = nil
+local data_sources = nil
 local registry = { handlers = {}, islands = {}, contentRoot = "" }
 local module_cache = {}
 
 local function load_items(meta)
-  local path_meta = meta.items_path
+  local path_meta = meta.data_path
   if path_meta == nil then
-    return
+    error("components: missing data_path metadata")
   end
   local path = pandoc.utils.stringify(path_meta)
   if path == "" then
-    return
+    error("components: empty data_path metadata")
   end
   local fh = io.open(path, "r")
   if fh == nil then
-    error("components: cannot open items sidecar at " .. path)
+    error("components: cannot open data sidecar at " .. path)
   end
   local raw = fh:read("a")
   fh:close()
-  items = pandoc.json.decode(raw)
+  local data = pandoc.json.decode(raw)
+  if type(data) ~= "table" then
+    error("components: invalid data sidecar")
+  end
+  data_sources = data
+  items = data.items
+  if items ~= nil and type(items) ~= "table" then
+    error("components: invalid items data source")
+  end
 end
 
 local function load_components_registry(meta)
@@ -58,13 +58,10 @@ local function esc_attr(s)
   return (esc_text(s):gsub('"', "&quot;"))
 end
 
--- Render a markdown string to a block-level HTML fragment.
 local function md_block_html(md)
   return pandoc.write(pandoc.read(md, "markdown"), "html")
 end
 
--- Render a markdown string to an inline HTML fragment (no <p> wrapper), so
--- card titles may carry inline math such as `Category $\OO$`.
 local function md_inline_html(md)
   local blocks = pandoc.read(md, "markdown").blocks
   if #blocks == 0 then
@@ -76,6 +73,7 @@ local function md_inline_html(md)
 end
 
 local function render_feature_row(key)
+  if items == nil then error("components: missing items data source") end
   local cards = items[key]
   if cards == nil then
     error("component feature-row: unknown items key '" .. tostring(key) .. "'")
@@ -108,10 +106,8 @@ local function render_feature_row(key)
   return table.concat(parts, "\n")
 end
 
--- Restrained dated list for teaching/activities (O21). Author-ordered (no
--- re-sort); each entry's `date` is the defining field (plain text) and a missing
--- date aborts the build. `title` and optional `detail` render as inline markdown.
 local function render_timeline(key)
+  if items == nil then error("components: missing items data source") end
   local entries = items[key]
   if entries == nil then
     error("component timeline: unknown items key '" .. tostring(key) .. "'")
@@ -136,14 +132,8 @@ local function render_timeline(key)
   return table.concat(parts, "\n")
 end
 
--- Restrained bibliographic list for the publications page (O22). Author-ordered;
--- each entry's `title` (inline markdown) is the defining field and a missing one
--- aborts the build. The `paper-meta` line joins the present fields among authors,
--- year, venue, and the arXiv link with a middot (absent fields skipped — no
--- doubled separators). A bare arXiv id becomes an abs URL; a full URL is linked
--- verbatim. The `abstract` (block markdown) becomes a native <details>, emitted
--- only when present. Class names follow AESTHETIC-GUIDELINES §6 (no cards).
 local function render_papers(key)
+  if items == nil then error("components: missing items data source") end
   local papers = items[key]
   if papers == nil then
     error("component papers: unknown items key '" .. tostring(key) .. "'")
@@ -162,7 +152,6 @@ local function render_papers(key)
       meta[#meta + 1] = esc_text(p.authors)
     end
     if p.year ~= nil then
-      -- JSON decodes an integral year as a float (2025.0); render it as 2025.
       local y = p.year
       if math.type(y) == "float" and y == math.floor(y) then
         y = math.tointeger(y)
@@ -203,8 +192,6 @@ local function render_papers(key)
   return table.concat(parts, "\n")
 end
 
--- Embed providers (O17): provider name -> iframe src builder. Unknown providers
--- and missing ids abort the build (fail loud).
 local function render_video(provider, id)
   if id == nil or id == "" then
     error("component video: missing required 'id' attribute")
@@ -222,12 +209,8 @@ local function render_video(provider, id)
     .. "</div>"
 end
 
--- Static media grid (O23, supersedes gallery). Author-ordered figures; each item's
--- `type` is "image" (src + optional href/alt) or "video" (reuses the O17 youtube
--- embed via provider+id). Optional `tags` are emitted only as a space-joined
--- `data-tags` attribute — carried as data, never an interactive filter. An optional
--- `caption` renders as inline markdown. Unknown/missing item type aborts the build.
 local function render_media_gallery(key)
+  if items == nil then error("components: missing items data source") end
   local media = items[key]
   if media == nil then
     error("component media-gallery: unknown items key '" .. tostring(key) .. "'")
@@ -267,11 +250,8 @@ local function render_media_gallery(key)
   return table.concat(parts, "\n")
 end
 
--- Curated external link list (O24). `items[key]` is a group object
--- {title?, description?, links: [{label, href, note?}]}. Restrained titled list
--- (no cards). A link with an empty/missing href aborts the build (fail loud — a
--- link group's purpose is working links). label/description/note are inline md.
 local function render_link_group(key)
+  if items == nil then error("components: missing items data source") end
   local group = items[key]
   if group == nil then
     error("component link-group: unknown items key '" .. tostring(key) .. "'")
@@ -423,7 +403,7 @@ local function render_custom(handler, attrs)
   if type(render) ~= "function" then
     error("component handler " .. tostring(handler.handler) .. ": module must return a function or table.render")
   end
-  local result = render(attrs, items, registry.contentRoot, registry)
+  local result = render(attrs, items, registry.contentRoot, registry, data_sources)
   if type(result) == "string" then
     return result
   end
@@ -464,8 +444,6 @@ local function expand_div(el)
   return pandoc.RawBlock("html", render_component(ctype, handler, component_attrs(el)))
 end
 
--- Drive the whole pass from Pandoc() so items are loaded before any Div is
--- expanded (deterministic ordering, independent of filter-traversal rules).
 function Pandoc(doc)
   load_items(doc.meta)
   load_components_registry(doc.meta)

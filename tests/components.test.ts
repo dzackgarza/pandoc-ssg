@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "../src/build.ts";
@@ -384,4 +384,59 @@ describe("component registry: content-owned Lua handlers", () => {
     );
     await rm(outDir, { recursive: true, force: true });
   });
+  test("arbitrary split data namespaces preserve exact generated key provenance", async () => {
+    const workspace = await freshOutDir();
+    try {
+      const contentDir = join(workspace, "content");
+      const outDir = join(workspace, "out");
+      await cp(join(FIXTURES, "registry-custom-island", "content"), contentDir, { recursive: true });
+      const config = join(contentDir, "_site.toml");
+      await writeFile(config, (await readFile(config, "utf8")).replace('dataSource = "items"', 'dataSource = "research"'));
+      await rm(join(contentDir, "_data", "items.yaml"));
+      await mkdir(join(contentDir, "_data", "research"));
+      await writeFile(join(contentDir, "_data", "research.yaml"), "other: []\n");
+      await writeFile(join(contentDir, "_data", "research", "notes.yaml"), "notes:\n  - title: One\n  - title: Two\n");
+      const handlerPath = join(contentDir, "_components", "mini-list.lua");
+      const originalHandler = await readFile(handlerPath, "utf8");
+      const handler = originalHandler
+        .replace("registry)", "registry, data_sources)")
+        .replace('local key = attrs.items', 'local key = attrs.items\n    assert(data_sources.research.notes[1].title == "One")');
+      await writeFile(handlerPath, handler);
+      const manifest = await build({ contentDir, pandocDir: PANDOC_DIR, outDir });
+      expect(JSON.parse(await readFile(join(outDir, "mini", "notes.json"), "utf8"))).toEqual([
+        { title: "One" }, { title: "Two" },
+      ]);
+      const generated = manifest.generated.find((entry) => entry.output === "mini/notes.json");
+      expect(generated?.dependencies?.filter((dep) => dep.kind === "content-data")).toEqual([
+        { kind: "content-data", origin: "content", path: "_data/research/notes.yaml", key: "notes" },
+      ]);
+      expect(manifest.routes[0]?.dependencies).toContainEqual({
+        kind: "content-data", origin: "content", path: "_data/research/notes.yaml", key: "notes",
+      });
+      const previousManifest = await readFile(join(outDir, "site-manifest.json"), "utf8");
+      const pagePath = join(contentDir, "index.md");
+      const originalPage = await readFile(pagePath, "utf8");
+      await writeFile(pagePath, originalPage + '\n<div data-ssg-island="mini-list"></div>\n');
+      const missingKey = build({ contentDir, pandocDir: PANDOC_DIR, outDir });
+      await expectBuildError(missingKey, { kind: "config", files: ["registry.toml"] });
+      await expect(missingKey).rejects.toThrow("needs a data key");
+      expect(await readFile(join(outDir, "site-manifest.json"), "utf8")).toEqual(previousManifest);
+      await writeFile(pagePath, originalPage);
+      await writeFile(join(contentDir, "_data", "research.yaml"), "notes: []\n");
+      await expectBuildError(build({ contentDir, pandocDir: PANDOC_DIR, outDir }), {
+        kind: "config", files: ["_data/research.yaml", "_data/research/notes.yaml"],
+      });
+      expect(await readFile(join(outDir, "site-manifest.json"), "utf8")).toEqual(previousManifest);
+      await rm(join(contentDir, "_data", "research.yaml"));
+      await rm(join(contentDir, "_data", "research"), { recursive: true });
+      await writeFile(handlerPath, originalHandler);
+      const failure = build({ contentDir, pandocDir: PANDOC_DIR, outDir });
+      await expectBuildError(failure, { kind: "config", files: ["_data"] });
+      await expect(failure).rejects.toThrow("unknown data source 'research'");
+      expect(await readFile(join(outDir, "site-manifest.json"), "utf8")).toEqual(previousManifest);
+    } finally {
+      await rm(workspace, { recursive: true, force: true });
+    }
+  });
+
 });

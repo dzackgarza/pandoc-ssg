@@ -8,47 +8,22 @@ import { resolveIslandEntry } from "./island-path.ts";
 import type { ComponentHandler, IslandEntry, NavItem, PageType, RegistryFile } from "./types.ts";
 
 export interface RenderInput {
-  /** absolute path of the source markdown file */
   sourcePath: string;
-  /** content-relative path of the source, used in BuildError reporting */
   relPath: string;
-  /** absolute path to the pandoc/ design root */
   pandocDir: string;
   pageType: PageType;
   nav: NavItem[];
-  /**
-   * Site-wide MathJax macro map, extracted live from the canonical macro
-   * manifest. A zero-arg macro is a string body; an N-arg macro is
-   * [body, argCount] (MathJax 3 tex.macros form).
-   */
   mathMacros: Record<string, string | [string, number]>;
-  /** data backing components (e.g. feature-row collections), from _data/items.yaml */
-  items: Record<string, unknown>;
-  /** registry-declared component handlers, passed to the Lua component dispatcher */
+  dataSources: Record<string, Record<string, unknown>>;
   componentHandlers: Record<string, ComponentHandler>;
-  /** registry-declared island entries, passed to handlers that emit mounts */
   islands: Record<string, IslandEntry>;
-  /** absolute content root; transclusion rejects includes resolving outside it */
   contentRoot: string;
-  /** the author's pandoc tree (PANDOC_DIR); resolves the tikzcd filter's template + styles */
   pandocHome: string;
-  /** site-wide Lua filters declared by content/_site.toml or bundled registry */
   siteFilters?: RegistryFile[];
-  /**
-   * Extra template metadata merged into the pandoc metadata (e.g. a blog post's
-   * friendly `date_long`, `prev`/`next` neighbours, tag/category chips). The
-   * single seam for per-page template data the build computes.
-   */
   extraMeta?: Record<string, unknown>;
 }
 
-/**
- * Build the single MathJax configuration script fragment carrying the
- * site-wide macros. Emitted verbatim into the page head exactly once.
- */
 function mathjaxConfig(macros: Record<string, string | [string, number]>): string {
-  // JSON.stringify renders a string body as "body" and an [body, n] arg-macro
-  // as ["body",n] — both valid MathJax 3 tex.macros entries.
   let entries = Object.entries(macros).map(
     ([name, tex]) => `      ${JSON.stringify(name)}: ${JSON.stringify(tex)}`,
   );
@@ -58,9 +33,6 @@ function mathjaxConfig(macros: Record<string, string | [string, number]>): strin
     "<script>",
     "window.MathJax = {",
     "  tex: {",
-    // Recognize both $…$ and \(…\) inline (and $$…$$ / \[…\] display) so math
-    // authored in data (island JSON titles/descriptions) typesets the same way
-    // as pandoc-rendered page math — one math path, one set of delimiters.
     '    inlineMath: [["$", "$"], ["\\\\(", "\\\\)"]],',
     '    displayMath: [["$$", "$$"], ["\\\\[", "\\\\]"]],',
     "    processEscapes: true,",
@@ -71,7 +43,6 @@ function mathjaxConfig(macros: Record<string, string | [string, number]>): strin
   ].join("\n");
 }
 
-/** Map nav items (with optional href + nested children) to plain template metadata. */
 function navToMeta(items: NavItem[]): Record<string, unknown>[] {
   return items.map((item) => {
     let m: Record<string, unknown> = { title: item.title };
@@ -85,11 +56,6 @@ function navToMeta(items: NavItem[]): Record<string, unknown>[] {
   });
 }
 
-/**
- * Render one page to standalone HTML (O5) by invoking the system pandoc
- * with the page type's defaults file and template. Pandoc failures throw
- * BuildError(kind="pandoc").
- */
 export async function renderPage(input: RenderInput): Promise<string> {
   let defaultsPath = registryPath(
     { path: input.pageType.defaults, source: input.pageType.source },
@@ -101,7 +67,10 @@ export async function renderPage(input: RenderInput): Promise<string> {
     input.contentRoot,
     input.pandocDir,
   );
-  let filters = [...(input.siteFilters ?? []), ...(input.pageType.filters ?? [])].flatMap((filter) => [
+  let filters = [
+    ...(input.siteFilters === undefined ? [] : input.siteFilters),
+    ...(input.pageType.filters === undefined ? [] : input.pageType.filters),
+  ].flatMap((filter) => [
     "--lua-filter",
     registryPath(filter, input.contentRoot, input.pandocDir),
   ]);
@@ -113,23 +82,14 @@ export async function renderPage(input: RenderInput): Promise<string> {
   if (input.extraMeta) {
     metadata = { ...metadata, ...input.extraMeta };
   }
-  // Always emit the MathJax config: the delimiter set is site-wide policy,
-  // needed wherever math can appear (including island data), independent of
-  // whether any macros are defined.
   metadata.mathjax_config = mathjaxConfig(input.mathMacros);
 
   let metaDir = await mkdtemp(join(tmpdir(), "ssg-meta-"));
   let metaFile = join(metaDir, "meta.yaml");
 
-  // Component data flows to the Lua filter as a JSON sidecar, referenced by a
-  // plain filesystem path. Passing it through pandoc metadata directly would
-  // let pandoc parse embedded markdown (card excerpts) prematurely; the path
-  // string survives metadata round-tripping intact, the JSON does not.
-  if (Object.keys(input.items).length > 0) {
-    let itemsFile = join(metaDir, "items.json");
-    await writeFile(itemsFile, JSON.stringify(input.items), "utf8");
-    metadata.items_path = itemsFile;
-  }
+  let dataFile = join(metaDir, "data.json");
+  await writeFile(dataFile, JSON.stringify(input.dataSources), "utf8");
+  metadata.data_path = dataFile;
 
   let componentsRegistryFile = join(metaDir, "components-registry.json");
   await writeFile(componentsRegistryFile, JSON.stringify(componentRegistry(input)), "utf8");
@@ -155,8 +115,6 @@ export async function renderPage(input: RenderInput): Promise<string> {
         stdin: "ignore",
         stdout: "pipe",
         stderr: "pipe",
-        // The tikzcd filter resolves its standalone template + TikZ styles from
-        // PANDOC_DIR; the defaults reference ${PANDOC_DIR}/filters/tikzcd.lua.
         env: { ...process.env, PANDOC_DIR: input.pandocHome },
       },
     );

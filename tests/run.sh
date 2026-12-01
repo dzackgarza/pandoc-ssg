@@ -17,7 +17,7 @@ for file in tests/*.test.ts; do
     esac
 done
 
-bun test --coverage --coverage-reporter=lcov --coverage-dir=. "${kernel[@]}" "$@"
+bun test --timeout 30000 --coverage --coverage-reporter=lcov --coverage-dir=. "${kernel[@]}" "$@"
 for file in "${isolated[@]}"; do
-    bun test "$file" "$@"
+    bun test --timeout 30000 "$file" "$@"
 done

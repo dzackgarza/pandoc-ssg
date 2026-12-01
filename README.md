@@ -122,10 +122,12 @@ Fenced-div components expand from `_data/items.yaml`:
 ```
 
 Component handlers are registry entries.
-The bundled registry declares the built-ins; a content repo can add `[componentHandlers.<type>]` with either a built-in `handler` id or a content-owned Lua `module`. Custom Lua modules return a function or `{ render = function(...) }` and receive component attributes, `_data/items.yaml`, the content root, and registry metadata.
+The bundled registry declares the built-ins; a content repo can add `[componentHandlers.<type>]` with either a built-in `handler` id or a content-owned Lua `module`. Custom Lua modules return a function or `{ render = function(...) }` and receive component attributes, `_data/items.yaml`, the content root, registry metadata, and a fifth argument containing all named data sources. The items argument is nil when no items namespace exists.
+
+YAML mappings under `_data/<name>.yaml` and `_data/<name>/**/*.yaml` form a single namespace named `<name>`. Duplicate keys across files are errors naming both files. Lua filters can read the full namespace map through the JSON sidecar path in `data_path` metadata. Manifest dependencies use `content-data` with the originating path and, for a consumed entry, its exact key. The existing schema-version-2 `items-data` dependency for `_data/items.yaml` retains its original shape: whole-file provenance for routes and exact key provenance for generated data.
 
 Interactive islands are also registry entries.
-`[islands.<name>]` declares the entrypoint, output bundle path, optional data output path, data source, and mount name; component handlers emit `data-ssg-island="<name>"` to request the bundle and any declared generated data artifact.
+`[islands.<name>]` declares the entrypoint, output bundle path, optional data output path, data source, and mount name; component handlers emit `data-ssg-island="<name>"` to request the bundle and any declared generated data artifact. For a named YAML source, the mount supplies `data-ssg-data-key`; the registry selects the namespace and `dataOutput` substitutes `{key}`. Missing sources or keys fail the build. The reserved `blog-posts` source uses rendered post metadata.
 
 ## Development
 

@@ -57,7 +57,7 @@ const islandShape = z
     output: z.string().min(1),
     source: z.enum(["pandoc", "content"]).optional(),
     dataOutput: z.string().min(1).optional(),
-    dataSource: z.enum(["blog-posts", "items"]).optional(),
+    dataSource: z.string().min(1).optional(),
     mount: z.string().min(1).optional(),
   })
   .strict();
@@ -83,14 +83,14 @@ const bundledRegistryShape = z
 
 const contentConfigShape = z
   .object({
-    passthrough: z.array(z.object({ path: pathShape }).strict()).optional(),
-    dirTypes: z.array(dirTypeShape).optional(),
-    pageTypes: z.record(pageTypeShape).optional(),
-    schemas: z.record(schemaShape).optional(),
-    componentHandlers: z.record(componentHandlerShape).optional(),
-    islands: z.record(islandShape).optional(),
-    generatedArtifacts: z.array(generatedArtifactShape).optional(),
-    filters: z.array(z.string().min(1)).optional(),
+    passthrough: z.array(z.object({ path: pathShape }).strict()).default([]),
+    dirTypes: z.array(dirTypeShape).default([]),
+    pageTypes: z.record(pageTypeShape).default({}),
+    schemas: z.record(schemaShape).default({}),
+    componentHandlers: z.record(componentHandlerShape).default({}),
+    islands: z.record(islandShape).default({}),
+    generatedArtifacts: z.array(generatedArtifactShape).default([]),
+    filters: z.array(z.string().min(1)).default([]),
   })
   .strict();
 
@@ -109,11 +109,6 @@ type RawPageType = z.infer<typeof pageTypeShape>;
 type RawComponentHandler = z.infer<typeof componentHandlerShape>;
 type RawIslandEntry = z.infer<typeof islandShape>;
 
-/**
- * Load and validate the required bundled registry plus content/_site.toml.
- * The bundled registry owns built-ins; content config may explicitly extend or
- * override declarations. Malformed registry data throws BuildError(kind="config").
- */
 export async function loadSiteConfig(contentDir: string, pandocDir: string): Promise<SiteConfig> {
   const bundled = await loadBundledRegistry(pandocDir);
   const configPath = join(contentDir, "_site.toml");
@@ -141,7 +136,7 @@ async function loadBundledRegistry(pandocDir: string): Promise<Omit<SiteConfig, 
     pageTypes: namePageTypes(parsed.data.pageTypes, "pandoc"),
     componentHandlers: nameComponentHandlers(parsed.data.componentHandlers, "pandoc"),
     islands: nameIslands(parsed.data.islands, "pandoc"),
-    filters: registryFiles(parsed.data.filters ?? [], "pandoc"),
+    filters: registryFiles(parsed.data.filters === undefined ? [] : parsed.data.filters, "pandoc"),
   };
 }
 
@@ -155,41 +150,16 @@ function parseSiteConfig(raw: string): ContentConfigExtension {
 }
 
 function contentConfig(data: z.infer<typeof contentConfigShape>): ContentConfigExtension {
-  const content: ContentConfigExtension = {
-    passthrough: [],
-    dirTypes: [],
-    pageTypes: {},
-    schemas: {},
-    componentHandlers: {},
-    islands: {},
-    generatedArtifacts: [],
-    filters: [],
+  return {
+    passthrough: data.passthrough,
+    dirTypes: data.dirTypes,
+    pageTypes: namePageTypes(data.pageTypes, "content"),
+    schemas: data.schemas,
+    componentHandlers: nameComponentHandlers(data.componentHandlers, "content"),
+    islands: nameIslands(data.islands, "content"),
+    generatedArtifacts: data.generatedArtifacts,
+    filters: registryFiles(data.filters, "content"),
   };
-  if (data.passthrough !== undefined) {
-    content.passthrough = data.passthrough;
-  }
-  if (data.dirTypes !== undefined) {
-    content.dirTypes = data.dirTypes;
-  }
-  if (data.pageTypes !== undefined) {
-    content.pageTypes = namePageTypes(data.pageTypes, "content");
-  }
-  if (data.schemas !== undefined) {
-    content.schemas = data.schemas;
-  }
-  if (data.componentHandlers !== undefined) {
-    content.componentHandlers = nameComponentHandlers(data.componentHandlers, "content");
-  }
-  if (data.islands !== undefined) {
-    content.islands = nameIslands(data.islands, "content");
-  }
-  if (data.generatedArtifacts !== undefined) {
-    content.generatedArtifacts = data.generatedArtifacts;
-  }
-  if (data.filters !== undefined) {
-    content.filters = registryFiles(data.filters, "content");
-  }
-  return content;
 }
 
 function namePageTypes(
@@ -202,8 +172,11 @@ function namePageTypes(
       {
         ...value,
         name,
-        source: value.source ?? source,
-        filters: registryFiles(value.filters ?? [], value.source ?? source),
+        source: value.source === undefined ? source : value.source,
+        filters: registryFiles(
+          value.filters === undefined ? [] : value.filters,
+          value.source === undefined ? source : value.source,
+        ),
       },
     ]),
   );
@@ -262,7 +235,7 @@ function mergeContentConfig(
     componentHandlers: { ...bundled.componentHandlers, ...content.componentHandlers },
     islands: { ...bundled.islands, ...content.islands },
     generatedArtifacts: generatedArtifacts(bundled, content),
-    filters: [...(bundled.filters ?? []), ...content.filters],
+    filters: [...(bundled.filters === undefined ? [] : bundled.filters), ...content.filters],
   };
   return validateRegistry(merged, "_site.toml");
 }
@@ -341,7 +314,7 @@ async function validateRegistryFiles(
       files.push(handler.module);
     }
   });
-  files.push(...(config.filters ?? []));
+  files.push(...(config.filters === undefined ? [] : config.filters));
   for (let fileIndex = 0; fileIndex < files.length; fileIndex += 1) {
     let entry = files[fileIndex];
     if (!entry) {
@@ -352,8 +325,6 @@ async function validateRegistryFiles(
       throw new BuildError("config", [file], `registry path not found: ${entry.path}`);
     }
   }
-  // Islands resolve through the shared resolver that islands.ts also uses, so
-  // validation and bundling cannot disagree on where an island entry lives.
   for (let island of Object.values(config.islands)) {
     let resolved = resolveIslandEntry(island, { contentDir, pandocDir });
     if (!(await Bun.file(resolved).exists())) {
@@ -368,8 +339,6 @@ function registryFile(path: string, source: RegistrySource | undefined): Registr
 
 export function registryPath(file: RegistryFile, contentDir: string, pandocDir: string): string {
   let base = file.source === "content" ? contentDir : pandocDir;
-  // Islands are resolved by resolveIslandEntry, not here; this handles page
-  // templates, defaults, filters, and component-handler modules.
   if (file.source !== "content" && file.path.endsWith(".html") && !file.path.includes("/")) {
     return join(base, "templates", file.path);
   }
@@ -399,11 +368,6 @@ function assertRenderableSchema(
   }
 }
 
-/**
- * Resolved generator-level config: where the author's pandoc tree (PANDOC_DIR /
- * tikzcd toolchain) and the MathJax macro manifest live. Read from a static XDG
- * config, never from CLI flags.
- */
 export interface AppConfig {
   pandocHome: string;
   mathjaxMacroManifest: string;
@@ -414,22 +378,10 @@ const appConfigShape = z.object({
   mathjax_macro_manifest: pathShape,
 });
 
-/**
- * Absolute path to the generator's XDG config file. env-paths owns the XDG Base
- * Directory spec (reading XDG_CONFIG_HOME at call time); suffix:"" keeps the dir
- * a plain "pandoc-ssg", not the default "-nodejs"-suffixed name.
- */
 function appConfigPath(): string {
   return join(envPaths("pandoc-ssg", { suffix: "" }).config, "config.toml");
 }
 
-/**
- * Load the static generator config from `$XDG_CONFIG_HOME/pandoc-ssg/config.toml`
- * (default `~/.config/pandoc-ssg/config.toml`). It declares `pandoc_home` (the
- * author's pandoc tree, used for PANDOC_DIR and the tikzcd filter) and
- * `mathjax_macro_manifest` (the MathJax macro source). No flag, no fallback: a
- * missing or incomplete config fails the build loudly.
- */
 export async function loadAppConfig(): Promise<AppConfig> {
   const path = appConfigPath();
   if (!(await Bun.file(path).exists())) {

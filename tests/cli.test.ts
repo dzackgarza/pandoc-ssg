@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -8,6 +8,8 @@ const REPO = path.resolve(import.meta.dir, "..");
 const CLI = path.join(REPO, "src", "cli.ts");
 const FIXTURES = path.join(REPO, "tests", "fixtures", "cli");
 const PANDOC_DIR = path.join(REPO, "pandoc");
+
+setDefaultTimeout(30000);
 
 interface RunResult {
   exitCode: number;
