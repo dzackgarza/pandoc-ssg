@@ -397,9 +397,10 @@ describe("component registry: content-owned Lua handlers", () => {
       await writeFile(join(contentDir, "_data", "research.yaml"), "other: []\n");
       await writeFile(join(contentDir, "_data", "research", "notes.yaml"), "notes:\n  - title: One\n  - title: Two\n");
       const handlerPath = join(contentDir, "_components", "mini-list.lua");
-      const handler = (await readFile(handlerPath, "utf8"))
+      const originalHandler = await readFile(handlerPath, "utf8");
+      const handler = originalHandler
         .replace("registry)", "registry, data_sources)")
-        .replace('local key = attrs.items', 'local key = attrs.items\n    if data_sources.research then assert(data_sources.research.notes[1].title == "One") end');
+        .replace('local key = attrs.items', 'local key = attrs.items\n    assert(data_sources.research.notes[1].title == "One")');
       await writeFile(handlerPath, handler);
       const manifest = await build({ contentDir, pandocDir: PANDOC_DIR, outDir });
       expect(JSON.parse(await readFile(join(outDir, "mini", "notes.json"), "utf8"))).toEqual([
@@ -420,9 +421,10 @@ describe("component registry: content-owned Lua handlers", () => {
       expect(await readFile(join(outDir, "site-manifest.json"), "utf8")).toEqual(previousManifest);
       await rm(join(contentDir, "_data", "research.yaml"));
       await rm(join(contentDir, "_data", "research"), { recursive: true });
+      await writeFile(handlerPath, originalHandler);
       const failure = build({ contentDir, pandocDir: PANDOC_DIR, outDir });
       await expectBuildError(failure, { kind: "config", files: ["_data"] });
-      expect(failure).rejects.toThrow("unknown data source 'research'");
+      await expect(failure).rejects.toThrow("unknown data source 'research'");
       expect(await readFile(join(outDir, "site-manifest.json"), "utf8")).toEqual(previousManifest);
     } finally {
       await rm(workspace, { recursive: true, force: true });

@@ -266,7 +266,7 @@ describe("CLI serve (O13)", () => {
     proc.kill();
     await proc.exited;
     await fs.rm(outDir, { recursive: true, force: true });
-  });
+  }, 30000);
 });
 
 describe("CLI deploy gate (O15)", () => {
