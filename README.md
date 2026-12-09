@@ -21,6 +21,14 @@ The build shells out to system tools and reads the author's canonical math and f
 The generator packages its browser/island build libraries.
 Playwright still needs a browser install available to the environment (`bunx playwright install chromium`).
 
+Screenshot filenames flatten route segments with hyphens (`/blog/first-post/` becomes
+`blog-first-post.png`; the home page is `index.png`). If routes would share a filename,
+the first URL in lexical order keeps it and the others take numbered suffixes that skip
+filenames reserved by other routes. Capture still follows manifest order, one browser
+page at a time, and returns results sorted by output file. The browser waits for the
+document to load, not for ongoing external requests to go idle; math pages get a
+short additional render wait.
+
 ### Configuration (`~/.config/pandoc-ssg/config.toml`)
 
 The macro and diagram sources are **static config, not flags**. The build reads `$XDG_CONFIG_HOME/pandoc-ssg/config.toml` (default `~/.config/pandoc-ssg/config.toml`) and fails loudly if it is missing or incomplete — there is no runtime default:
