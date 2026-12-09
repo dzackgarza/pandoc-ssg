@@ -5,6 +5,7 @@ import { join } from "node:path";
 import {
   knownGoodMarkerPath,
   pandocConfigStatus,
+  resolveCleanPandocConfigVersion,
   resolvePandocConfigVersion,
   writeKnownGood,
 } from "../src/pandoc-config.ts";
@@ -44,14 +45,11 @@ async function commit(repo: string, msg: string): Promise<void> {
   await git(repo, ["commit", "-m", msg]);
 }
 
-/** A throwaway pandoc-config checkout: one commit tagged v1.0.0. */
 async function setupPandocHome(): Promise<string> {
   const repo = await mkdtemp(join(tmpdir(), "pandoc-config-"));
   temps.push(repo);
   await git(repo, ["init", "-q", "-b", "main"]);
   await git(repo, ["config", "commit.gpgsign", "false"]);
-  // Disable any globally-configured hooks (core.hooksPath) so commits in this
-  // throwaway repo do not trigger the machine's pre-commit QC.
   await git(repo, ["config", "core.hooksPath", "/dev/null"]);
   await commit(repo, "one");
   await git(repo, ["tag", "v1.0.0"]);
@@ -76,6 +74,20 @@ describe("pandoc-config provenance + drift", () => {
     const notGit = await mkdtemp(join(tmpdir(), "notgit-"));
     temps.push(notGit);
     expect(await resolvePandocConfigVersion(notGit)).toBeNull();
+  });
+
+  test("a non-checkout directory nested in Git does not inherit the parent version", async () => {
+    const outer = await setupPandocHome();
+    const home = join(outer, "render-config");
+    await mkdir(home);
+    const content = await tempContent();
+    await writeKnownGood(content, "v1.0.0");
+    await expect(resolveCleanPandocConfigVersion(home)).rejects.toThrow("Git worktree root");
+    expect(await pandocConfigStatus(home, content)).toEqual({
+      version: null,
+      knownGood: "v1.0.0",
+      drift: null,
+    });
   });
 
   test("no known-good marker means no drift to report", async () => {
@@ -116,7 +128,6 @@ describe("pandoc-config provenance + drift", () => {
   });
 });
 
-/** Run the real CLI with an isolated generator configuration and Git checkout. */
 async function cliFixture() {
   const home = await setupPandocHome();
   const content = await tempContent();
@@ -165,7 +176,6 @@ describe("pandoc-config bump CLI", () => {
       const previous = await Bun.file(marker).text();
       if (kind === "untracked") {
         await writeFile(join(home, "extra.lua"), "-- uncommitted filter");
-        // Even a repository configured to hide untracked files must reject them.
         await git(home, ["config", "status.showUntrackedFiles", "no"]);
       } else {
         await writeFile(join(home, "f.txt"), "uncommitted render input");
@@ -250,7 +260,6 @@ end`,
   await git(home, ["commit", "-m", "rendering filters"]);
   await git(home, ["tag", "first-version"]);
   if (change === "tracked" || change === "untracked") {
-    // An already-dirty checkout must not hide a second modification.
     await writeFile(join(home, change === "tracked" ? "f.txt" : "untracked.txt"), "changed before rendering");
   }
   await writeKnownGood(content, "v1.0.0");

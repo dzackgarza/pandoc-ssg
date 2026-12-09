@@ -76,6 +76,8 @@ marker. The bump refuses staged, unstaged, or untracked (non-ignored) changes in
 that checkout, leaves the existing marker unchanged, and asks you to commit or
 remove the changes first. Ordinary builds still use the live checkout.
 
+Provenance requires `pandoc_home` to name the root of its own Git worktree. An ordinary directory inside another checkout does not inherit that checkout's version. The known-good marker requires a clean worktree; observing inputs during a build detects changes but does not lock them.
+
 ## Theme ownership
 
 `pandoc-ssg` is the generic generator.
