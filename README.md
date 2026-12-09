@@ -150,3 +150,12 @@ bun run types     # tsc --noEmit
 `tests/run.sh` discovers the top-level `tests/*.test.ts` files. Kernel tests run together with LCOV coverage at the repository root; the existing browser, CLI and screenshot suites run in separate Bun processes. New top-level tests join the coverage group automatically; only suites requiring process isolation need to be named in the runner. Any failed test invocation fails the command. For targeted development, `bun test tests/<suite>.test.ts` runs a single suite.
 
 The test preload uses the committed macro manifest with the real `~/.pandoc` toolchain, under a temporary `XDG_CONFIG_HOME`. CLI tests explicitly pass the preloaded environment to subprocesses so they use that fixture even when Bun does not inherit variables assigned after startup.
+
+
+### Link validation
+
+Offline checks ask Lychee to resolve paths and directory indexes against the built
+tree without accessing the network. Reports use site-relative paths for broken
+local targets, even when the build directory itself needs URL escaping. The
+served-site check runs online before deployment and checks external targets too;
+HTTP 401, 403, and 429 are treated as access or rate limits, not missing links.

@@ -1,4 +1,5 @@
-import { resolve } from "node:path";
+import { resolve, sep } from "node:path";
+import { pathToFileURL } from "node:url";
 import type { Manifest } from "../types.ts";
 
 export interface BrokenLink {
@@ -10,7 +11,6 @@ interface LycheeReport {
   error_map: Record<string, Array<{ url: string }>>;
 }
 
-/** Deterministic order: by source page, then target. */
 function sortBroken(broken: BrokenLink[]): BrokenLink[] {
   return broken.sort((a, b) => {
     if (a.sourcePage !== b.sourcePage) {
@@ -23,17 +23,6 @@ function sortBroken(broken: BrokenLink[]): BrokenLink[] {
   });
 }
 
-/**
- * Validate links in a built site with lychee — the link checker owns link
- * extraction, %-decoding, directory-index resolution, and checking. `--offline`
- * resolves root-relative links against the built tree (via --root-dir) without
- * the network, so the build-time check is deterministic; external links are
- * confirmed by the separate live-online pass (lychee against the deployed URL).
- *
- * Returns each broken internal link as { sourcePage (dist-relative HTML file),
- * target (the failing site path) }, sorted deterministically. lychee exits 2
- * when it finds broken links and 0 when clean; any other code is a tool failure.
- */
 export async function checkLinks(distDir: string): Promise<BrokenLink[]> {
   let root = resolve(distDir);
   let proc = Bun.spawn(
@@ -50,7 +39,7 @@ export async function checkLinks(distDir: string): Promise<BrokenLink[]> {
   }
 
   let report = JSON.parse(out) as LycheeReport;
-  let filePrefix = `file://${root}/`;
+  let filePrefix = pathToFileURL(root.endsWith(sep) ? root : root + sep).href;
   let broken: BrokenLink[] = Object.entries(report.error_map).flatMap(([file, links]) => {
     let sourcePage = file.startsWith(`${root}/`) ? file.slice(root.length + 1) : file;
     return links.map((link) => {
@@ -64,14 +53,6 @@ export async function checkLinks(distDir: string): Promise<BrokenLink[]> {
   return sortBroken(broken);
 }
 
-/**
- * Validate links against a *live* served site — the deploy preflight. lychee
- * fetches each route's page over HTTP from the running preview server and
- * checks every link: internal links against the server, and external links
- * against the real internet, so a dead external URL is caught before the site
- * is published. Online by definition — requires network. Returns the same
- * BrokenLink shape with server-relative paths.
- */
 export async function checkServedLinks(baseUrl: string, manifest: Manifest): Promise<BrokenLink[]> {
   let inputs = manifest.routes.map((r) => `${baseUrl}${r.url}`);
   if (inputs.length === 0) {
@@ -83,9 +64,6 @@ export async function checkServedLinks(baseUrl: string, manifest: Manifest): Pro
       "--format",
       "json",
       "--no-progress",
-      // 401/403/429 mean the target exists but blocks/limits automated checkers
-      // (login walls, Cloudflare, rate limits) — not a dead link. Only genuine
-      // failures (404, DNS, refused) should gate the deploy.
       "--accept",
       "200..=299,401,403,429",
       "--max-retries",
