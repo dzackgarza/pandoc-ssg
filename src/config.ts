@@ -29,7 +29,7 @@ const pageTypeShape = z
         alias: z.string().min(1).optional(),
         dir: z.string().min(1),
         filename: z.string().min(1),
-        fields: z.record(z.string()).optional(),
+        fields: z.record(z.string(), z.string()).optional(),
       })
       .strict()
       .optional(),
@@ -71,11 +71,11 @@ const generatedArtifactShape = z
 
 const bundledRegistryShape = z
   .object({
-    pageTypes: z.record(pageTypeShape),
-    schemas: z.record(schemaShape),
+    pageTypes: z.record(z.string(), pageTypeShape),
+    schemas: z.record(z.string(), schemaShape),
     dirTypes: z.array(dirTypeShape),
-    componentHandlers: z.record(componentHandlerShape),
-    islands: z.record(islandShape),
+    componentHandlers: z.record(z.string(), componentHandlerShape),
+    islands: z.record(z.string(), islandShape),
     generatedArtifacts: z.array(generatedArtifactShape),
     filters: z.array(z.string().min(1)).optional(),
   })
@@ -85,10 +85,10 @@ const contentConfigShape = z
   .object({
     passthrough: z.array(z.object({ path: pathShape }).strict()).default([]),
     dirTypes: z.array(dirTypeShape).default([]),
-    pageTypes: z.record(pageTypeShape).default({}),
-    schemas: z.record(schemaShape).default({}),
-    componentHandlers: z.record(componentHandlerShape).default({}),
-    islands: z.record(islandShape).default({}),
+    pageTypes: z.record(z.string(), pageTypeShape).default({}),
+    schemas: z.record(z.string(), schemaShape).default({}),
+    componentHandlers: z.record(z.string(), componentHandlerShape).default({}),
+    islands: z.record(z.string(), islandShape).default({}),
     generatedArtifacts: z.array(generatedArtifactShape).default([]),
     filters: z.array(z.string().min(1)).default([]),
   })

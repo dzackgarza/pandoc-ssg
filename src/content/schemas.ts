@@ -20,16 +20,6 @@ let siteShape = z
   })
   .strict();
 
-/**
- * Validate raw frontmatter against the named schema (O3). Strict: unknown
- * schema id, missing required fields, or unknown keys throw
- * BuildError(kind="schema", files=[relPath]).
- *
- * page.v1:      requires title; site.page === true.
- * blog-post.v1: requires title and date (YYYY-MM-DD); optional tags and
- *               categories (string[] each), the blog-index island's facets.
- * All schemas:  optional site.route ("/" or "/…/" shaped), site.type, site.schema.
- */
 export function validatePageMeta(
   relPath: string,
   rawMeta: unknown,
@@ -44,15 +34,9 @@ export function validatePageMeta(
   if (!parsed.success) {
     throw new BuildError("schema", [relPath], parsed.error.message);
   }
-  return parsed.data as PageMeta;
+  return parsed.data;
 }
 
-/**
- * Resolve the effective page type for an opt-in page (O8): explicit
- * site.type/site.schema beat directory inference (longest matching dirTypes
- * prefix), which beats the default "page" type. Unknown type names throw
- * BuildError(kind="schema").
- */
 export function resolvePageType(
   relPath: string,
   rawMeta: unknown,
@@ -68,13 +52,13 @@ export function resolvePageType(
   return pageType;
 }
 
-function schemaFields(definition: SchemaDefinition): Record<string, z.ZodTypeAny> {
-  let fields: Record<string, z.ZodTypeAny> = { site: siteShape };
+function schemaFields(definition: SchemaDefinition) {
+  let fields: Record<string, z.ZodType> = {};
   for (let field of definition.fields) {
     let fieldSchema = fieldType(field.type);
     fields[field.name] = field.required ? fieldSchema : fieldSchema.optional();
   }
-  return fields;
+  return { ...fields, title: z.string(), site: siteShape };
 }
 
 function fieldType(type: SchemaFieldType): z.ZodTypeAny {
