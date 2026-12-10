@@ -132,6 +132,9 @@ export async function renderPage(input: RenderInput): Promise<string> {
         `pandoc exited ${exitCode} on ${input.relPath}: ${stderr.trim()}`,
       );
     }
+    if (/^\[tikzcd-latex-log-begin\]|^\[tikzcd\] (?:lualatex|pdf2svg) failed/m.test(stderr)) {
+      throw new BuildError("pandoc", [input.relPath], `figure rendering failed on ${input.relPath}: ${stderr.trim()}`);
+    }
     rendered = stdout;
   } finally {
     await rm(metaDir, { recursive: true, force: true });
