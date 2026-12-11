@@ -1,0 +1,8 @@
+{
+  "$schema": "https://likec4.dev/schemas/config.json",
+  "name": "pandoc-ssg",
+  "title": "Pandoc static site generator architecture",
+  "metadata": {
+    "description": "Source-derived semantic architecture at c5469b504d3be02f9d143d59431d76559e394090"
+  }
+}

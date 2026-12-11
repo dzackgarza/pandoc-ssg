@@ -1,0 +1,416 @@
+// Canonical semantic model; native exports are generated with LikeC4 1.61.1.
+specification {
+  element repository
+  element application
+  element library
+  element subsystem
+  element datastore { style { shape cylinder } }
+  element externalProcess
+  element externalService
+  element actor
+  tag owned
+  tag upstream
+  tag external
+  tag generated
+  tag build
+  tag test
+  tag legacy
+}
+
+model {
+  project = repository "Pandoc static site generator" {
+    #owned
+    description "Builds a supplied content tree into a static website by validating registry and page metadata, rendering documents through Pandoc, bundling declared Svelte islands, and activating a staged output tree with a dependency manifest. The same CLI exposes structural checks, browser verification, screenshots, preview serving, scaffolding and rsync deployment."
+    technology "Bun/TypeScript; Pandoc/Lua; Python; Svelte/Vite"
+    metadata {
+      sourcePaths ["package.json", "src/cli.ts", "src/build.ts"]
+      ownership "Repository-owned generator and design layer. Pandoc, the user-configured pandoc-config checkout, Vite/Svelte, Playwright, lychee and rsync are external engines. The macro extractor is a bundled script described in its source as vendored; it reads the configured external macro manifest instead of carrying a macro corpus."
+      sourceRevision "c5469b504d3be02f9d143d59431d76559e394090"
+    }
+    link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/package.json "package.json"
+    link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/cli.ts "src/cli.ts"
+    link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts "src/build.ts"
+    cli = application "Command dispatch and scaffolding" {
+      #owned
+      description "Parses CLI arguments, creates registry-defined new content, invokes build/check/live preflight/preview/screenshot/deployment handlers, and reports BuildError diagnostics."
+      technology "Bun CLI"
+      metadata {
+        sourcePaths ["src/cli.ts"]
+        entrypoints ["main command dispatch", "runBuild", "runCheck", "runPandocConfig"]
+        ownership "Repository-maintained implementation in inspected tree"
+      }
+      link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/cli.ts "src/cli.ts"
+    }
+    config = subsystem "Registry and content contracts" {
+      #owned
+      description "Loads bundled registry.toml plus required content _site.toml; merges page types, schemas, filters, component handlers, islands and passthrough roots; validates referenced files and XDG application configuration."
+      technology "TOML; Zod; TypeScript"
+      metadata {
+        sourcePaths ["src/config.ts", "src/content/schemas.ts", "src/types.ts"]
+        state "XDG pandoc-ssg/config.toml and content _site.toml are inputs; no application database."
+        ownership "Repository-maintained implementation in inspected tree"
+      }
+      link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/config.ts "src/config.ts"
+      link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/content/schemas.ts "src/content/schemas.ts"
+      link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/types.ts "src/types.ts"
+    }
+    build = library "Build kernel" {
+      #owned
+      description "Coordinates scan/classification, page planning, navigation/data loading, macro extraction, document rendering, island discovery, generated artifacts, provenance observation and output activation."
+      technology "Bun; filesystem"
+      metadata {
+        sourcePaths ["src/build.ts"]
+        ownership "Repository-maintained implementation in inspected tree"
+      }
+      link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts "src/build.ts"
+      orchestration = subsystem "Build orchestration" {
+        #owned
+        description "Owns build/buildWithPandocConfig entrypoints and sequences planning, data loading, rendering and artifact activation."
+        technology "Bun; TypeScript"
+        metadata {
+          sourcePaths ["src/build.ts"]
+          entrypoints ["build", "buildWithPandocConfig", "buildResult"]
+          ownership "Repository-maintained implementation in inspected tree"
+        }
+        link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts "src/build.ts"
+      }
+      plan = subsystem "Content scan and route planning" {
+        #owned
+        description "Scans all content paths, classifies reserved/passthrough/opt-in page/asset inputs, validates frontmatter, resolves page types and URL overrides, computes output paths and rejects collisions."
+        technology "Bun.Glob; gray-matter; TypeScript"
+        metadata {
+          sourcePaths ["src/content/classify.ts", "src/site/scan.ts", "src/site/routes.ts"]
+          ownership "Repository-maintained implementation in inspected tree"
+        }
+        link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/content/classify.ts "src/content/classify.ts"
+        link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/site/scan.ts "src/site/scan.ts"
+        link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/site/routes.ts "src/site/routes.ts"
+      }
+      data = subsystem "Navigation, data and dependency manifest" {
+        #owned
+        description "Loads sorted navigation and named YAML _data mappings, rejects duplicate keys, derives blog chronology/excerpts, and records source, registry, filter, template, macro and island dependencies in schema-version-2 site-manifest.json."
+        technology "YAML/TOML; JSON"
+        metadata {
+          sourcePaths ["src/build.ts", "src/site/nav.ts"]
+          entrypoints ["loadDataSources", "manifestDependencyContext", "buildPostContext", "renderedPostData"]
+          ownership "Repository-maintained implementation in inspected tree"
+        }
+        link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts "src/build.ts"
+        link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/site/nav.ts "src/site/nav.ts"
+      }
+      activation = subsystem "Staged artifact production and activation" {
+        #owned
+        description "Writes rendered pages, copies passthrough/theme files, emits island data/bundles and site-manifest.json into a staging tree. Renames the old output to backup, activates staging, restores backup on activation failure, and removes temporary trees."
+        technology "Filesystem rename/copy/write"
+        metadata {
+          sourcePaths ["src/build.ts"]
+          entrypoints ["buildResult", "emitIslandArtifacts", "replaceOutputTree"]
+          state "Persistent output website and dependency manifest; staging and backup directories have explicit lifecycle handling."
+          ownership "Repository-maintained implementation in inspected tree"
+        }
+        link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts "src/build.ts"
+      }
+    }
+    render = library "Document rendering layer" {
+      #owned
+      description "Owns the Pandoc adapter, filters, document templates and math setup that turn source documents and structured metadata into HTML."
+      technology "Pandoc/Lua/HTML"
+      metadata {
+        sourcePaths ["src/pandoc.ts", "pandoc/defaults/page.yaml"]
+        ownership "Repository-maintained implementation in inspected tree"
+      }
+      link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/pandoc.ts "src/pandoc.ts"
+      link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/pandoc/defaults/page.yaml "pandoc/defaults/page.yaml"
+      adapter = subsystem "Pandoc process and metadata bridge" {
+        #owned
+        description "Resolves registry-owned defaults/templates/filters; writes temporary YAML metadata, JSON data and component registry; sets PANDOC_DIR; spawns Pandoc; checks process/figure errors; removes temporary files."
+        technology "Bun.spawn; YAML/JSON; stdout HTML"
+        metadata {
+          sourcePaths ["src/pandoc.ts"]
+          entrypoints ["renderPage"]
+          ownership "Repository-maintained implementation in inspected tree"
+        }
+        link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/pandoc.ts "src/pandoc.ts"
+      }
+      components = subsystem "Component expansion and island mount generation" {
+        #owned
+        description "Expands .component divs through registered built-in feature-row/timeline/papers/video/media-gallery/link-group/collection/blog-index handlers or a configured Lua module. Produces HTML and data-ssg-island mounts, using named content data."
+        technology "Pandoc Lua; dofile"
+        metadata {
+          sourcePaths ["pandoc/filters/components.lua"]
+          entrypoints ["render_component", "render_custom", "Pandoc"]
+          ownership "Repository-maintained implementation in inspected tree"
+        }
+        link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/pandoc/filters/components.lua "pandoc/filters/components.lua"
+      }
+      documents = subsystem "Transclusion, math and document templates" {
+        #owned
+        description "Expands include divs relative to source with normalized content-root containment; inserts theorem/proof labels; normalizes display math; supplies page/blog templates and theme styles. Defaults also select theorem and TikZ filters from external PANDOC_DIR."
+        technology "Lua; Pandoc defaults; HTML/CSS"
+        metadata {
+          sourcePaths ["pandoc/filters/transclude.lua", "pandoc/filters/amsthm_label.lua", "pandoc/defaults/page.yaml"]
+          ownership "Repository-maintained implementation in inspected tree"
+        }
+        link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/pandoc/filters/transclude.lua "pandoc/filters/transclude.lua"
+        link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/pandoc/filters/amsthm_label.lua "pandoc/filters/amsthm_label.lua"
+        link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/pandoc/defaults/page.yaml "pandoc/defaults/page.yaml"
+      }
+      macros = subsystem "Macro-source extraction" {
+        #upstream
+        description "Reads a line-based external macro-file manifest, parses supported TeX command/operator definitions, adds explicit shims, deduplicates first definitions, and emits a MathJax macro map validated by the build."
+        technology "Python script through uv"
+        metadata {
+          sourcePaths ["pandoc/bin/extract_mathjax_macros.py", "src/build.ts"]
+          ownership "Bundled extractor identified as vendored in its source; macro definitions themselves are external configured inputs."
+        }
+        link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/pandoc/bin/extract_mathjax_macros.py "pandoc/bin/extract_mathjax_macros.py"
+        link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts "src/build.ts"
+      }
+    }
+    islands = subsystem "Client island build and state" {
+      #owned
+      description "Bundles only islands discovered in rendered HTML with Vite/Svelte and emits stable registry-defined JavaScript paths. Browser islands fetch generated JSON and own reactive search/category/tag state; blog filters synchronize URL query parameters; collection updates ask the page MathJax instance to typeset newly rendered DOM."
+      technology "Svelte 5; Vite; browser fetch/history"
+      metadata {
+        sourcePaths ["src/islands.ts", "islands/blog-index/BlogIndex.svelte", "islands/collection/Collection.svelte"]
+        state "In-memory island data/filter state; blog filters are reflected in URL query parameters."
+        ownership "Repository-maintained implementation in inspected tree"
+      }
+      link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/islands.ts "src/islands.ts"
+      link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/islands/blog-index/BlogIndex.svelte "islands/blog-index/BlogIndex.svelte"
+      link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/islands/collection/Collection.svelte "islands/collection/Collection.svelte"
+    }
+    delivery = subsystem "Preview, verification and deployment" {
+      #owned
+      description "Owns local static serving, HTML/link checks, live browser verification, screenshots, dependency-version observations and deployment gates."
+      technology "Node HTTP; Playwright; external CLI tools"
+      metadata {
+        sourcePaths ["src/serve.ts", "src/verify.ts", "src/deploy.ts"]
+        ownership "Repository-maintained implementation in inspected tree"
+      }
+      link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/serve.ts "src/serve.ts"
+      link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/verify.ts "src/verify.ts"
+      link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/deploy.ts "src/deploy.ts"
+      validation = subsystem "Static and served validation" {
+        #owned
+        description "Checks manifest pages for HTML landmarks and unexpanded markup, normalizes lychee offline/served link reports, opens every route in Chromium, and collects HTTP, console, page and math-rendering findings. Screenshots use route-derived names and a controlled browser lifecycle."
+        technology "node-html-parser; lychee; Playwright"
+        metadata {
+          sourcePaths ["src/site/validate.ts", "src/site/links.ts", "src/verify.ts"]
+          ownership "Repository-maintained implementation in inspected tree"
+        }
+        link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/site/validate.ts "src/site/validate.ts"
+        link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/site/links.ts "src/site/links.ts"
+        link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/verify.ts "src/verify.ts"
+      }
+      preview = subsystem "Static preview and mirror deployment" {
+        #owned
+        description "Creates an HTTP server backed by sirv for the built output; returns its selected port and stop method. Deployment creates the target directory and runs rsync -a --delete after CLI preflight."
+        technology "Node HTTP; sirv; rsync"
+        metadata {
+          sourcePaths ["src/serve.ts", "src/deploy.ts", "src/cli.ts"]
+          ownership "Repository-maintained implementation in inspected tree"
+        }
+        link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/serve.ts "src/serve.ts"
+        link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/deploy.ts "src/deploy.ts"
+        link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/cli.ts "src/cli.ts"
+      }
+      provenance = subsystem "Pandoc configuration provenance" {
+        #owned
+        description "Reads Git version/dirty input fingerprints of the configured pandoc-config checkout, compares it with the content known-good marker, reports divergence and writes an updated marker only through the bump command."
+        technology "Git subprocess; SHA-256; filesystem"
+        metadata {
+          sourcePaths ["src/pandoc-config.ts"]
+          state "Known-good marker in the content tree; build observes external checkout state before and after rendering."
+          ownership "Repository-maintained implementation in inspected tree"
+        }
+        link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/pandoc-config.ts "src/pandoc-config.ts"
+      }
+    }
+    engineering = subsystem "Build, tests and authoring tooling" {
+      #build, #test
+      description "Declares Bun package/dependencies and TypeScript configuration; carries the shell/Bun integration suite, content/HTML/data fixtures and development configuration. The .envrc entry sources the user home environment file."
+      technology "Bun; TypeScript; shell tests"
+      metadata {
+        sourcePaths ["package.json", "tsconfig.json", "tests/run.sh"]
+        ownership "Repository-maintained implementation in inspected tree"
+      }
+      link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/package.json "package.json"
+      link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/tsconfig.json "tsconfig.json"
+      link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/tests/run.sh "tests/run.sh"
+    }
+  }
+  pandoc = externalProcess "Pandoc and configured design dependencies" {
+    #external
+    description "Parses Markdown and executes the selected Lua filter/template chain, including configured external theorem/TikZ filters."
+    technology "Child process; source files; HTML stdout"
+    metadata {
+      ownership "External dependency; implementation is outside this repository"
+    }
+  }
+  macro_python = externalProcess "uv/Python macro execution" {
+    #external
+    description "Runs the bundled extraction script against the configured macro manifest and TeX sources."
+    technology "Bun.spawn; JSON stdout"
+    metadata {
+      ownership "External dependency; implementation is outside this repository"
+    }
+  }
+  vite = externalProcess "Vite and Svelte compiler" {
+    #external
+    description "Compiles registered browser island entrypoints into ES module bundles."
+    technology "Programmatic Vite build API"
+    metadata {
+      ownership "External dependency; implementation is outside this repository"
+    }
+  }
+  browser = externalProcess "Chromium and MathJax runtime" {
+    #external
+    description "Playwright drives built pages; browser clients load scripts, JSON, images/media and the page MathJax runtime."
+    technology "HTTP; DOM; browser events"
+    metadata {
+      ownership "External dependency; implementation is outside this repository"
+    }
+  }
+  system_tools = externalProcess "Git, lychee and rsync" {
+    #external
+    description "Provide configuration version inspection, link checking and deployment mirroring."
+    technology "Argument-array subprocess calls"
+    metadata {
+      ownership "External dependency; implementation is outside this repository"
+    }
+  }
+  project.cli -> project.build.orchestration "Runs selected content build" {
+    technology "build/buildWithPandocConfig"
+    metadata { evidence ["src/cli.ts:runBuild and runCheck"] }
+    link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/cli.ts "src/cli.ts:runBuild and runCheck"
+  }
+  project.build.orchestration -> project.config "Loads application and site contracts" {
+    technology "loadSiteConfig/loadAppConfig"
+    metadata { evidence ["src/build.ts:buildResult"] }
+    link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts "src/build.ts:buildResult"
+  }
+  project.build.orchestration -> project.build.plan "Plans classified pages and collisions" {
+    technology "scanFiles/classifyFiles/planBuild"
+    metadata { evidence ["src/build.ts:buildResult and planBuild"] }
+    link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts "src/build.ts:buildResult and planBuild"
+  }
+  project.build.orchestration -> project.build.data "Loads navigation and data with dependency provenance" {
+    technology "loadNavigation/loadDataSources"
+    metadata { evidence ["src/build.ts:buildResult"] }
+    link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts "src/build.ts:buildResult"
+  }
+  project.build.orchestration -> project.render.adapter "Renders each planned document" {
+    technology "renderPage"
+    metadata { evidence ["src/build.ts:renderPlannedPages"] }
+    link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts "src/build.ts:renderPlannedPages"
+  }
+  project.build.orchestration -> project.render.macros "Generates and validates current macro map" {
+    technology "uv run"
+    metadata { evidence ["src/build.ts:generateMathMacros"] }
+    link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts "src/build.ts:generateMathMacros"
+  }
+  project.render.macros -> macro_python "Runs macro extraction from manifest sources" {
+    technology "Bun.spawn"
+    metadata { evidence ["src/build.ts:generateMathMacros"] }
+    link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts "src/build.ts:generateMathMacros"
+  }
+  project.render.adapter -> pandoc "Supplies defaults, filters, metadata and source path" {
+    technology "Bun.spawn"
+    metadata { evidence ["src/pandoc.ts:renderPage"] }
+    link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/pandoc.ts "src/pandoc.ts:renderPage"
+  }
+  pandoc -> project.render.components "Calls component filter with data registry" {
+    technology "Lua AST callbacks"
+    metadata { evidence ["pandoc/defaults/page.yaml:filters", "pandoc/filters/components.lua:Pandoc"] }
+    link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/pandoc/defaults/page.yaml "pandoc/defaults/page.yaml:filters"
+  }
+  pandoc -> project.render.documents "Applies inclusion, labels and math normalization" {
+    technology "Lua AST callbacks"
+    metadata { evidence ["pandoc/defaults/page.yaml:filters"] }
+    link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/pandoc/defaults/page.yaml "pandoc/defaults/page.yaml:filters"
+  }
+  project.build.activation -> project.islands "Emits bundles for discovered island mounts" {
+    technology "buildIsland"
+    metadata { evidence ["src/build.ts:emitIslandArtifacts"] }
+    link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts "src/build.ts:emitIslandArtifacts"
+  }
+  project.islands -> vite "Compiles registered entrypoints" {
+    technology "viteBuild"
+    metadata { evidence ["src/islands.ts:buildIsland"] }
+    link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/islands.ts "src/islands.ts:buildIsland"
+  }
+  project.build.orchestration -> project.build.activation "Writes manifest and activates staged output" {
+    technology "replaceOutputTree"
+    metadata { evidence ["src/build.ts:buildResult"] }
+    link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts "src/build.ts:buildResult"
+  }
+  project.build.orchestration -> project.delivery.provenance "Observes configured Pandoc checkout before/after build" {
+    technology "pandocConfigStatus/pandocConfigInputState"
+    metadata { evidence ["src/build.ts:buildResult"] }
+    link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts "src/build.ts:buildResult"
+  }
+  project.cli -> project.delivery.validation "Checks structure, links and live rendered routes" {
+    technology "validateSite/checkLinks/verifySite"
+    metadata { evidence ["src/cli.ts:runCheck and live preflight"] }
+    link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/cli.ts "src/cli.ts:runCheck and live preflight"
+  }
+  project.delivery.validation -> browser "Opens routes and records rendered-state findings" {
+    technology "Playwright chromium.launch"
+    metadata { evidence ["src/verify.ts:verifySite and verifyPage"] }
+    link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/verify.ts "src/verify.ts:verifySite and verifyPage"
+  }
+  project.cli -> project.delivery.preview "Starts preview and gates mirror deployment" {
+    technology "startServer/deploySite"
+    metadata { evidence ["src/cli.ts:command handlers"] }
+    link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/cli.ts "src/cli.ts:command handlers"
+  }
+  project.delivery.preview -> system_tools "Mirrors completed output tree" {
+    technology "rsync -a --delete"
+    metadata { evidence ["src/deploy.ts:deploySite"] }
+    link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/deploy.ts "src/deploy.ts:deploySite"
+  }
+  project.delivery.validation -> system_tools "Checks offline or served links" {
+    technology "lychee"
+    metadata { evidence ["src/site/links.ts:checkLinks and checkServedLinks"] }
+    link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/site/links.ts "src/site/links.ts:checkLinks and checkServedLinks"
+  }
+  project.delivery.provenance -> system_tools "Reads checkout revision and dirty files" {
+    technology "Git"
+    metadata { evidence ["src/pandoc-config.ts:git"] }
+    link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/pandoc-config.ts "src/pandoc-config.ts:git"
+  }
+  project.islands -> browser "Fetches generated data and updates client state" {
+    technology "fetch/history/MathJax"
+    metadata { evidence ["islands/blog-index/BlogIndex.svelte:$effect", "islands/lib/mathjax.ts:typesetMath"] }
+    link https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/islands/blog-index/BlogIndex.svelte "islands/blog-index/BlogIndex.svelte:$effect"
+  }
+}
+
+views {
+  view index {
+    title "Repository and external boundaries"
+    include project, pandoc, macro_python, vite, browser, system_tools
+    autoLayout TopBottom
+  }
+  view subsystems of project {
+    title "Major subsystems"
+    include project.cli, project.config, project.build, project.render, project.islands, project.delivery, project.engineering
+    autoLayout TopBottom
+  }
+  view build_flow of project.build {
+    title "Planning, rendering and activation"
+    include project.cli, project.config, project.build.orchestration, project.build.plan, project.build.data, project.render.adapter, project.render.macros, project.build.activation, project.islands
+    autoLayout TopBottom
+  }
+  view document_flow of project.render {
+    title "Pandoc and browser document layers"
+    include project.render.adapter, project.render.components, project.render.documents, project.render.macros, pandoc, macro_python, project.islands, browser
+    autoLayout TopBottom
+  }
+  view delivery_flow of project.delivery {
+    title "Verification and deployment boundaries"
+    include project.cli, project.delivery.validation, project.delivery.preview, project.delivery.provenance, browser, system_tools
+    autoLayout TopBottom
+  }
+}

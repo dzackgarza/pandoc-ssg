@@ -1,0 +1,3213 @@
+{
+  "_stage": "computed",
+  "projectId": "pandoc-ssg",
+  "project": {
+    "id": "pandoc-ssg",
+    "title": "Pandoc static site generator architecture",
+    "metadata": {
+      "description": "Source-derived semantic architecture at c5469b504d3be02f9d143d59431d76559e394090"
+    }
+  },
+  "specification": {
+    "tags": {
+      "build": {
+        "color": "tomato"
+      },
+      "external": {
+        "color": "grass"
+      },
+      "generated": {
+        "color": "blue"
+      },
+      "legacy": {
+        "color": "ruby"
+      },
+      "owned": {
+        "color": "orange"
+      },
+      "test": {
+        "color": "indigo"
+      },
+      "upstream": {
+        "color": "pink"
+      }
+    },
+    "elements": {
+      "repository": {
+        "style": {}
+      },
+      "application": {
+        "style": {}
+      },
+      "library": {
+        "style": {}
+      },
+      "subsystem": {
+        "style": {}
+      },
+      "datastore": {
+        "style": {
+          "shape": "cylinder"
+        }
+      },
+      "externalProcess": {
+        "style": {}
+      },
+      "externalService": {
+        "style": {}
+      },
+      "actor": {
+        "style": {}
+      }
+    },
+    "relationships": {},
+    "deployments": {},
+    "metadataKeys": [
+      "entrypoints",
+      "evidence",
+      "ownership",
+      "sourcePaths",
+      "sourceRevision",
+      "state"
+    ],
+    "customColors": {}
+  },
+  "elements": {
+    "project": {
+      "metadata": {
+        "sourcePaths": [
+          "package.json",
+          "src/cli.ts",
+          "src/build.ts"
+        ],
+        "ownership": "Repository-owned generator and design layer. Pandoc, the user-configured pandoc-config checkout, Vite/Svelte, Playwright, lychee and rsync are external engines. The macro extractor is a bundled script described in its source as vendored; it reads the configured external macro manifest instead of carrying a macro corpus.",
+        "sourceRevision": "c5469b504d3be02f9d143d59431d76559e394090"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/package.json",
+          "title": "package.json"
+        },
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/cli.ts",
+          "title": "src/cli.ts"
+        },
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts",
+          "title": "src/build.ts"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "technology": "Bun/TypeScript; Pandoc/Lua; Python; Svelte/Vite",
+      "description": {
+        "txt": "Builds a supplied content tree into a static website by validating registry and page metadata, rendering documents through Pandoc, bundling declared Svelte islands, and activating a staged output tree with a dependency manifest. The same CLI exposes structural checks, browser verification, screenshots, preview serving, scaffolding and rsync deployment."
+      },
+      "title": "Pandoc static site generator",
+      "kind": "repository",
+      "id": "project"
+    },
+    "pandoc": {
+      "metadata": {
+        "ownership": "External dependency; implementation is outside this repository"
+      },
+      "style": {},
+      "tags": [
+        "external"
+      ],
+      "technology": "Child process; source files; HTML stdout",
+      "description": {
+        "txt": "Parses Markdown and executes the selected Lua filter/template chain, including configured external theorem/TikZ filters."
+      },
+      "title": "Pandoc and configured design dependencies",
+      "kind": "externalProcess",
+      "id": "pandoc"
+    },
+    "macro_python": {
+      "metadata": {
+        "ownership": "External dependency; implementation is outside this repository"
+      },
+      "style": {},
+      "tags": [
+        "external"
+      ],
+      "technology": "Bun.spawn; JSON stdout",
+      "description": {
+        "txt": "Runs the bundled extraction script against the configured macro manifest and TeX sources."
+      },
+      "title": "uv/Python macro execution",
+      "kind": "externalProcess",
+      "id": "macro_python"
+    },
+    "vite": {
+      "metadata": {
+        "ownership": "External dependency; implementation is outside this repository"
+      },
+      "style": {},
+      "tags": [
+        "external"
+      ],
+      "technology": "Programmatic Vite build API",
+      "description": {
+        "txt": "Compiles registered browser island entrypoints into ES module bundles."
+      },
+      "title": "Vite and Svelte compiler",
+      "kind": "externalProcess",
+      "id": "vite"
+    },
+    "browser": {
+      "metadata": {
+        "ownership": "External dependency; implementation is outside this repository"
+      },
+      "style": {},
+      "tags": [
+        "external"
+      ],
+      "technology": "HTTP; DOM; browser events",
+      "description": {
+        "txt": "Playwright drives built pages; browser clients load scripts, JSON, images/media and the page MathJax runtime."
+      },
+      "title": "Chromium and MathJax runtime",
+      "kind": "externalProcess",
+      "id": "browser"
+    },
+    "system_tools": {
+      "metadata": {
+        "ownership": "External dependency; implementation is outside this repository"
+      },
+      "style": {},
+      "tags": [
+        "external"
+      ],
+      "technology": "Argument-array subprocess calls",
+      "description": {
+        "txt": "Provide configuration version inspection, link checking and deployment mirroring."
+      },
+      "title": "Git, lychee and rsync",
+      "kind": "externalProcess",
+      "id": "system_tools"
+    },
+    "project.cli": {
+      "metadata": {
+        "sourcePaths": "src/cli.ts",
+        "entrypoints": [
+          "main command dispatch",
+          "runBuild",
+          "runCheck",
+          "runPandocConfig"
+        ],
+        "ownership": "Repository-maintained implementation in inspected tree"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/cli.ts",
+          "title": "src/cli.ts"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "technology": "Bun CLI",
+      "description": {
+        "txt": "Parses CLI arguments, creates registry-defined new content, invokes build/check/live preflight/preview/screenshot/deployment handlers, and reports BuildError diagnostics."
+      },
+      "title": "Command dispatch and scaffolding",
+      "kind": "application",
+      "id": "project.cli"
+    },
+    "project.config": {
+      "metadata": {
+        "sourcePaths": [
+          "src/config.ts",
+          "src/content/schemas.ts",
+          "src/types.ts"
+        ],
+        "state": "XDG pandoc-ssg/config.toml and content _site.toml are inputs; no application database.",
+        "ownership": "Repository-maintained implementation in inspected tree"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/config.ts",
+          "title": "src/config.ts"
+        },
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/content/schemas.ts",
+          "title": "src/content/schemas.ts"
+        },
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/types.ts",
+          "title": "src/types.ts"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "technology": "TOML; Zod; TypeScript",
+      "description": {
+        "txt": "Loads bundled registry.toml plus required content _site.toml; merges page types, schemas, filters, component handlers, islands and passthrough roots; validates referenced files and XDG application configuration."
+      },
+      "title": "Registry and content contracts",
+      "kind": "subsystem",
+      "id": "project.config"
+    },
+    "project.build": {
+      "metadata": {
+        "sourcePaths": "src/build.ts",
+        "ownership": "Repository-maintained implementation in inspected tree"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts",
+          "title": "src/build.ts"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "technology": "Bun; filesystem",
+      "description": {
+        "txt": "Coordinates scan/classification, page planning, navigation/data loading, macro extraction, document rendering, island discovery, generated artifacts, provenance observation and output activation."
+      },
+      "title": "Build kernel",
+      "kind": "library",
+      "id": "project.build"
+    },
+    "project.render": {
+      "metadata": {
+        "sourcePaths": [
+          "src/pandoc.ts",
+          "pandoc/defaults/page.yaml"
+        ],
+        "ownership": "Repository-maintained implementation in inspected tree"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/pandoc.ts",
+          "title": "src/pandoc.ts"
+        },
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/pandoc/defaults/page.yaml",
+          "title": "pandoc/defaults/page.yaml"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "technology": "Pandoc/Lua/HTML",
+      "description": {
+        "txt": "Owns the Pandoc adapter, filters, document templates and math setup that turn source documents and structured metadata into HTML."
+      },
+      "title": "Document rendering layer",
+      "kind": "library",
+      "id": "project.render"
+    },
+    "project.islands": {
+      "metadata": {
+        "sourcePaths": [
+          "src/islands.ts",
+          "islands/blog-index/BlogIndex.svelte",
+          "islands/collection/Collection.svelte"
+        ],
+        "state": "In-memory island data/filter state; blog filters are reflected in URL query parameters.",
+        "ownership": "Repository-maintained implementation in inspected tree"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/islands.ts",
+          "title": "src/islands.ts"
+        },
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/islands/blog-index/BlogIndex.svelte",
+          "title": "islands/blog-index/BlogIndex.svelte"
+        },
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/islands/collection/Collection.svelte",
+          "title": "islands/collection/Collection.svelte"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "technology": "Svelte 5; Vite; browser fetch/history",
+      "description": {
+        "txt": "Bundles only islands discovered in rendered HTML with Vite/Svelte and emits stable registry-defined JavaScript paths. Browser islands fetch generated JSON and own reactive search/category/tag state; blog filters synchronize URL query parameters; collection updates ask the page MathJax instance to typeset newly rendered DOM."
+      },
+      "title": "Client island build and state",
+      "kind": "subsystem",
+      "id": "project.islands"
+    },
+    "project.delivery": {
+      "metadata": {
+        "sourcePaths": [
+          "src/serve.ts",
+          "src/verify.ts",
+          "src/deploy.ts"
+        ],
+        "ownership": "Repository-maintained implementation in inspected tree"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/serve.ts",
+          "title": "src/serve.ts"
+        },
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/verify.ts",
+          "title": "src/verify.ts"
+        },
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/deploy.ts",
+          "title": "src/deploy.ts"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "technology": "Node HTTP; Playwright; external CLI tools",
+      "description": {
+        "txt": "Owns local static serving, HTML/link checks, live browser verification, screenshots, dependency-version observations and deployment gates."
+      },
+      "title": "Preview, verification and deployment",
+      "kind": "subsystem",
+      "id": "project.delivery"
+    },
+    "project.engineering": {
+      "metadata": {
+        "sourcePaths": [
+          "package.json",
+          "tsconfig.json",
+          "tests/run.sh"
+        ],
+        "ownership": "Repository-maintained implementation in inspected tree"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/package.json",
+          "title": "package.json"
+        },
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/tsconfig.json",
+          "title": "tsconfig.json"
+        },
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/tests/run.sh",
+          "title": "tests/run.sh"
+        }
+      ],
+      "tags": [
+        "test",
+        "build"
+      ],
+      "technology": "Bun; TypeScript; shell tests",
+      "description": {
+        "txt": "Declares Bun package/dependencies and TypeScript configuration; carries the shell/Bun integration suite, content/HTML/data fixtures and development configuration. The .envrc entry sources the user home environment file."
+      },
+      "title": "Build, tests and authoring tooling",
+      "kind": "subsystem",
+      "id": "project.engineering"
+    },
+    "project.build.orchestration": {
+      "metadata": {
+        "sourcePaths": "src/build.ts",
+        "entrypoints": [
+          "build",
+          "buildWithPandocConfig",
+          "buildResult"
+        ],
+        "ownership": "Repository-maintained implementation in inspected tree"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts",
+          "title": "src/build.ts"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "technology": "Bun; TypeScript",
+      "description": {
+        "txt": "Owns build/buildWithPandocConfig entrypoints and sequences planning, data loading, rendering and artifact activation."
+      },
+      "title": "Build orchestration",
+      "kind": "subsystem",
+      "id": "project.build.orchestration"
+    },
+    "project.build.plan": {
+      "metadata": {
+        "sourcePaths": [
+          "src/content/classify.ts",
+          "src/site/scan.ts",
+          "src/site/routes.ts"
+        ],
+        "ownership": "Repository-maintained implementation in inspected tree"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/content/classify.ts",
+          "title": "src/content/classify.ts"
+        },
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/site/scan.ts",
+          "title": "src/site/scan.ts"
+        },
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/site/routes.ts",
+          "title": "src/site/routes.ts"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "technology": "Bun.Glob; gray-matter; TypeScript",
+      "description": {
+        "txt": "Scans all content paths, classifies reserved/passthrough/opt-in page/asset inputs, validates frontmatter, resolves page types and URL overrides, computes output paths and rejects collisions."
+      },
+      "title": "Content scan and route planning",
+      "kind": "subsystem",
+      "id": "project.build.plan"
+    },
+    "project.build.data": {
+      "metadata": {
+        "sourcePaths": [
+          "src/build.ts",
+          "src/site/nav.ts"
+        ],
+        "entrypoints": [
+          "loadDataSources",
+          "manifestDependencyContext",
+          "buildPostContext",
+          "renderedPostData"
+        ],
+        "ownership": "Repository-maintained implementation in inspected tree"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts",
+          "title": "src/build.ts"
+        },
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/site/nav.ts",
+          "title": "src/site/nav.ts"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "technology": "YAML/TOML; JSON",
+      "description": {
+        "txt": "Loads sorted navigation and named YAML _data mappings, rejects duplicate keys, derives blog chronology/excerpts, and records source, registry, filter, template, macro and island dependencies in schema-version-2 site-manifest.json."
+      },
+      "title": "Navigation, data and dependency manifest",
+      "kind": "subsystem",
+      "id": "project.build.data"
+    },
+    "project.build.activation": {
+      "metadata": {
+        "sourcePaths": "src/build.ts",
+        "entrypoints": [
+          "buildResult",
+          "emitIslandArtifacts",
+          "replaceOutputTree"
+        ],
+        "state": "Persistent output website and dependency manifest; staging and backup directories have explicit lifecycle handling.",
+        "ownership": "Repository-maintained implementation in inspected tree"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts",
+          "title": "src/build.ts"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "technology": "Filesystem rename/copy/write",
+      "description": {
+        "txt": "Writes rendered pages, copies passthrough/theme files, emits island data/bundles and site-manifest.json into a staging tree. Renames the old output to backup, activates staging, restores backup on activation failure, and removes temporary trees."
+      },
+      "title": "Staged artifact production and activation",
+      "kind": "subsystem",
+      "id": "project.build.activation"
+    },
+    "project.render.adapter": {
+      "metadata": {
+        "sourcePaths": "src/pandoc.ts",
+        "entrypoints": "renderPage",
+        "ownership": "Repository-maintained implementation in inspected tree"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/pandoc.ts",
+          "title": "src/pandoc.ts"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "technology": "Bun.spawn; YAML/JSON; stdout HTML",
+      "description": {
+        "txt": "Resolves registry-owned defaults/templates/filters; writes temporary YAML metadata, JSON data and component registry; sets PANDOC_DIR; spawns Pandoc; checks process/figure errors; removes temporary files."
+      },
+      "title": "Pandoc process and metadata bridge",
+      "kind": "subsystem",
+      "id": "project.render.adapter"
+    },
+    "project.render.components": {
+      "metadata": {
+        "sourcePaths": "pandoc/filters/components.lua",
+        "entrypoints": [
+          "render_component",
+          "render_custom",
+          "Pandoc"
+        ],
+        "ownership": "Repository-maintained implementation in inspected tree"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/pandoc/filters/components.lua",
+          "title": "pandoc/filters/components.lua"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "technology": "Pandoc Lua; dofile",
+      "description": {
+        "txt": "Expands .component divs through registered built-in feature-row/timeline/papers/video/media-gallery/link-group/collection/blog-index handlers or a configured Lua module. Produces HTML and data-ssg-island mounts, using named content data."
+      },
+      "title": "Component expansion and island mount generation",
+      "kind": "subsystem",
+      "id": "project.render.components"
+    },
+    "project.render.documents": {
+      "metadata": {
+        "sourcePaths": [
+          "pandoc/filters/transclude.lua",
+          "pandoc/filters/amsthm_label.lua",
+          "pandoc/defaults/page.yaml"
+        ],
+        "ownership": "Repository-maintained implementation in inspected tree"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/pandoc/filters/transclude.lua",
+          "title": "pandoc/filters/transclude.lua"
+        },
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/pandoc/filters/amsthm_label.lua",
+          "title": "pandoc/filters/amsthm_label.lua"
+        },
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/pandoc/defaults/page.yaml",
+          "title": "pandoc/defaults/page.yaml"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "technology": "Lua; Pandoc defaults; HTML/CSS",
+      "description": {
+        "txt": "Expands include divs relative to source with normalized content-root containment; inserts theorem/proof labels; normalizes display math; supplies page/blog templates and theme styles. Defaults also select theorem and TikZ filters from external PANDOC_DIR."
+      },
+      "title": "Transclusion, math and document templates",
+      "kind": "subsystem",
+      "id": "project.render.documents"
+    },
+    "project.render.macros": {
+      "metadata": {
+        "sourcePaths": [
+          "pandoc/bin/extract_mathjax_macros.py",
+          "src/build.ts"
+        ],
+        "ownership": "Bundled extractor identified as vendored in its source; macro definitions themselves are external configured inputs."
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/pandoc/bin/extract_mathjax_macros.py",
+          "title": "pandoc/bin/extract_mathjax_macros.py"
+        },
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts",
+          "title": "src/build.ts"
+        }
+      ],
+      "tags": [
+        "upstream"
+      ],
+      "technology": "Python script through uv",
+      "description": {
+        "txt": "Reads a line-based external macro-file manifest, parses supported TeX command/operator definitions, adds explicit shims, deduplicates first definitions, and emits a MathJax macro map validated by the build."
+      },
+      "title": "Macro-source extraction",
+      "kind": "subsystem",
+      "id": "project.render.macros"
+    },
+    "project.delivery.validation": {
+      "metadata": {
+        "sourcePaths": [
+          "src/site/validate.ts",
+          "src/site/links.ts",
+          "src/verify.ts"
+        ],
+        "ownership": "Repository-maintained implementation in inspected tree"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/site/validate.ts",
+          "title": "src/site/validate.ts"
+        },
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/site/links.ts",
+          "title": "src/site/links.ts"
+        },
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/verify.ts",
+          "title": "src/verify.ts"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "technology": "node-html-parser; lychee; Playwright",
+      "description": {
+        "txt": "Checks manifest pages for HTML landmarks and unexpanded markup, normalizes lychee offline/served link reports, opens every route in Chromium, and collects HTTP, console, page and math-rendering findings. Screenshots use route-derived names and a controlled browser lifecycle."
+      },
+      "title": "Static and served validation",
+      "kind": "subsystem",
+      "id": "project.delivery.validation"
+    },
+    "project.delivery.preview": {
+      "metadata": {
+        "sourcePaths": [
+          "src/serve.ts",
+          "src/deploy.ts",
+          "src/cli.ts"
+        ],
+        "ownership": "Repository-maintained implementation in inspected tree"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/serve.ts",
+          "title": "src/serve.ts"
+        },
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/deploy.ts",
+          "title": "src/deploy.ts"
+        },
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/cli.ts",
+          "title": "src/cli.ts"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "technology": "Node HTTP; sirv; rsync",
+      "description": {
+        "txt": "Creates an HTTP server backed by sirv for the built output; returns its selected port and stop method. Deployment creates the target directory and runs rsync -a --delete after CLI preflight."
+      },
+      "title": "Static preview and mirror deployment",
+      "kind": "subsystem",
+      "id": "project.delivery.preview"
+    },
+    "project.delivery.provenance": {
+      "metadata": {
+        "sourcePaths": "src/pandoc-config.ts",
+        "state": "Known-good marker in the content tree; build observes external checkout state before and after rendering.",
+        "ownership": "Repository-maintained implementation in inspected tree"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/pandoc-config.ts",
+          "title": "src/pandoc-config.ts"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "technology": "Git subprocess; SHA-256; filesystem",
+      "description": {
+        "txt": "Reads Git version/dirty input fingerprints of the configured pandoc-config checkout, compares it with the content known-good marker, reports divergence and writes an updated marker only through the bump command."
+      },
+      "title": "Pandoc configuration provenance",
+      "kind": "subsystem",
+      "id": "project.delivery.provenance"
+    }
+  },
+  "relations": {
+    "11h6diw": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/cli.ts",
+          "title": "src/cli.ts:runBuild and runCheck"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/cli.ts:runBuild and runCheck"
+      },
+      "technology": "build/buildWithPandocConfig",
+      "source": {
+        "model": "project.cli"
+      },
+      "target": {
+        "model": "project.build.orchestration"
+      },
+      "id": "11h6diw",
+      "title": "Runs selected content build"
+    },
+    "hjszzp": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts",
+          "title": "src/build.ts:buildResult"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/build.ts:buildResult"
+      },
+      "technology": "loadSiteConfig/loadAppConfig",
+      "source": {
+        "model": "project.build.orchestration"
+      },
+      "target": {
+        "model": "project.config"
+      },
+      "id": "hjszzp",
+      "title": "Loads application and site contracts"
+    },
+    "1i4eqaj": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts",
+          "title": "src/build.ts:buildResult and planBuild"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/build.ts:buildResult and planBuild"
+      },
+      "technology": "scanFiles/classifyFiles/planBuild",
+      "source": {
+        "model": "project.build.orchestration"
+      },
+      "target": {
+        "model": "project.build.plan"
+      },
+      "id": "1i4eqaj",
+      "title": "Plans classified pages and collisions"
+    },
+    "1ws65y1": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts",
+          "title": "src/build.ts:buildResult"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/build.ts:buildResult"
+      },
+      "technology": "loadNavigation/loadDataSources",
+      "source": {
+        "model": "project.build.orchestration"
+      },
+      "target": {
+        "model": "project.build.data"
+      },
+      "id": "1ws65y1",
+      "title": "Loads navigation and data with dependency provenance"
+    },
+    "1jlao9m": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts",
+          "title": "src/build.ts:renderPlannedPages"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/build.ts:renderPlannedPages"
+      },
+      "technology": "renderPage",
+      "source": {
+        "model": "project.build.orchestration"
+      },
+      "target": {
+        "model": "project.render.adapter"
+      },
+      "id": "1jlao9m",
+      "title": "Renders each planned document"
+    },
+    "1a24ej1": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts",
+          "title": "src/build.ts:generateMathMacros"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/build.ts:generateMathMacros"
+      },
+      "technology": "uv run",
+      "source": {
+        "model": "project.build.orchestration"
+      },
+      "target": {
+        "model": "project.render.macros"
+      },
+      "id": "1a24ej1",
+      "title": "Generates and validates current macro map"
+    },
+    "1biy1cf": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts",
+          "title": "src/build.ts:generateMathMacros"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/build.ts:generateMathMacros"
+      },
+      "technology": "Bun.spawn",
+      "source": {
+        "model": "project.render.macros"
+      },
+      "target": {
+        "model": "macro_python"
+      },
+      "id": "1biy1cf",
+      "title": "Runs macro extraction from manifest sources"
+    },
+    "gek7yu": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/pandoc.ts",
+          "title": "src/pandoc.ts:renderPage"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/pandoc.ts:renderPage"
+      },
+      "technology": "Bun.spawn",
+      "source": {
+        "model": "project.render.adapter"
+      },
+      "target": {
+        "model": "pandoc"
+      },
+      "id": "gek7yu",
+      "title": "Supplies defaults, filters, metadata and source path"
+    },
+    "10lyr5m": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/pandoc/defaults/page.yaml",
+          "title": "pandoc/defaults/page.yaml:filters"
+        }
+      ],
+      "metadata": {
+        "evidence": [
+          "pandoc/defaults/page.yaml:filters",
+          "pandoc/filters/components.lua:Pandoc"
+        ]
+      },
+      "technology": "Lua AST callbacks",
+      "source": {
+        "model": "pandoc"
+      },
+      "target": {
+        "model": "project.render.components"
+      },
+      "id": "10lyr5m",
+      "title": "Calls component filter with data registry"
+    },
+    "1qz1ji3": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/pandoc/defaults/page.yaml",
+          "title": "pandoc/defaults/page.yaml:filters"
+        }
+      ],
+      "metadata": {
+        "evidence": "pandoc/defaults/page.yaml:filters"
+      },
+      "technology": "Lua AST callbacks",
+      "source": {
+        "model": "pandoc"
+      },
+      "target": {
+        "model": "project.render.documents"
+      },
+      "id": "1qz1ji3",
+      "title": "Applies inclusion, labels and math normalization"
+    },
+    "w1o8su": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts",
+          "title": "src/build.ts:emitIslandArtifacts"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/build.ts:emitIslandArtifacts"
+      },
+      "technology": "buildIsland",
+      "source": {
+        "model": "project.build.activation"
+      },
+      "target": {
+        "model": "project.islands"
+      },
+      "id": "w1o8su",
+      "title": "Emits bundles for discovered island mounts"
+    },
+    "1xga5fa": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/islands.ts",
+          "title": "src/islands.ts:buildIsland"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/islands.ts:buildIsland"
+      },
+      "technology": "viteBuild",
+      "source": {
+        "model": "project.islands"
+      },
+      "target": {
+        "model": "vite"
+      },
+      "id": "1xga5fa",
+      "title": "Compiles registered entrypoints"
+    },
+    "1pf0e99": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts",
+          "title": "src/build.ts:buildResult"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/build.ts:buildResult"
+      },
+      "technology": "replaceOutputTree",
+      "source": {
+        "model": "project.build.orchestration"
+      },
+      "target": {
+        "model": "project.build.activation"
+      },
+      "id": "1pf0e99",
+      "title": "Writes manifest and activates staged output"
+    },
+    "160to23": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts",
+          "title": "src/build.ts:buildResult"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/build.ts:buildResult"
+      },
+      "technology": "pandocConfigStatus/pandocConfigInputState",
+      "source": {
+        "model": "project.build.orchestration"
+      },
+      "target": {
+        "model": "project.delivery.provenance"
+      },
+      "id": "160to23",
+      "title": "Observes configured Pandoc checkout before/after build"
+    },
+    "m952k6": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/cli.ts",
+          "title": "src/cli.ts:runCheck and live preflight"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/cli.ts:runCheck and live preflight"
+      },
+      "technology": "validateSite/checkLinks/verifySite",
+      "source": {
+        "model": "project.cli"
+      },
+      "target": {
+        "model": "project.delivery.validation"
+      },
+      "id": "m952k6",
+      "title": "Checks structure, links and live rendered routes"
+    },
+    "1jhcy2u": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/verify.ts",
+          "title": "src/verify.ts:verifySite and verifyPage"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/verify.ts:verifySite and verifyPage"
+      },
+      "technology": "Playwright chromium.launch",
+      "source": {
+        "model": "project.delivery.validation"
+      },
+      "target": {
+        "model": "browser"
+      },
+      "id": "1jhcy2u",
+      "title": "Opens routes and records rendered-state findings"
+    },
+    "ygdxyt": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/cli.ts",
+          "title": "src/cli.ts:command handlers"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/cli.ts:command handlers"
+      },
+      "technology": "startServer/deploySite",
+      "source": {
+        "model": "project.cli"
+      },
+      "target": {
+        "model": "project.delivery.preview"
+      },
+      "id": "ygdxyt",
+      "title": "Starts preview and gates mirror deployment"
+    },
+    "k0q1p4": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/deploy.ts",
+          "title": "src/deploy.ts:deploySite"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/deploy.ts:deploySite"
+      },
+      "technology": "rsync -a --delete",
+      "source": {
+        "model": "project.delivery.preview"
+      },
+      "target": {
+        "model": "system_tools"
+      },
+      "id": "k0q1p4",
+      "title": "Mirrors completed output tree"
+    },
+    "1k3kj8e": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/site/links.ts",
+          "title": "src/site/links.ts:checkLinks and checkServedLinks"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/site/links.ts:checkLinks and checkServedLinks"
+      },
+      "technology": "lychee",
+      "source": {
+        "model": "project.delivery.validation"
+      },
+      "target": {
+        "model": "system_tools"
+      },
+      "id": "1k3kj8e",
+      "title": "Checks offline or served links"
+    },
+    "1bc8pn1": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/pandoc-config.ts",
+          "title": "src/pandoc-config.ts:git"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/pandoc-config.ts:git"
+      },
+      "technology": "Git",
+      "source": {
+        "model": "project.delivery.provenance"
+      },
+      "target": {
+        "model": "system_tools"
+      },
+      "id": "1bc8pn1",
+      "title": "Reads checkout revision and dirty files"
+    },
+    "7t1oae": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/islands/blog-index/BlogIndex.svelte",
+          "title": "islands/blog-index/BlogIndex.svelte:$effect"
+        }
+      ],
+      "metadata": {
+        "evidence": [
+          "islands/blog-index/BlogIndex.svelte:$effect",
+          "islands/lib/mathjax.ts:typesetMath"
+        ]
+      },
+      "technology": "fetch/history/MathJax",
+      "source": {
+        "model": "project.islands"
+      },
+      "target": {
+        "model": "browser"
+      },
+      "id": "7t1oae",
+      "title": "Fetches generated data and updates client state"
+    }
+  },
+  "globals": {
+    "predicates": {},
+    "dynamicPredicates": {},
+    "styles": {}
+  },
+  "views": {
+    "index": {
+      "_type": "element",
+      "tags": null,
+      "links": null,
+      "_stage": "computed",
+      "sourcePath": "model.c4",
+      "description": null,
+      "title": "Repository and external boundaries",
+      "id": "index",
+      "autoLayout": {
+        "direction": "TB"
+      },
+      "edges": [
+        {
+          "id": "1p0hqyw",
+          "parent": null,
+          "source": "project",
+          "target": "pandoc",
+          "label": "Supplies defaults, filters, metadata and source path",
+          "relations": [
+            "gek7yu"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "Bun.spawn"
+        },
+        {
+          "id": "17egzjc",
+          "parent": null,
+          "source": "pandoc",
+          "target": "project",
+          "label": "[...]",
+          "relations": [
+            "10lyr5m",
+            "1qz1ji3"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "Lua AST callbacks"
+        },
+        {
+          "id": "zn493a",
+          "parent": null,
+          "source": "project",
+          "target": "macro_python",
+          "label": "Runs macro extraction from manifest sources",
+          "relations": [
+            "1biy1cf"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "Bun.spawn"
+        },
+        {
+          "id": "6b7z1t",
+          "parent": null,
+          "source": "project",
+          "target": "vite",
+          "label": "Compiles registered entrypoints",
+          "relations": [
+            "1xga5fa"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "viteBuild"
+        },
+        {
+          "id": "kgkb8z",
+          "parent": null,
+          "source": "project",
+          "target": "browser",
+          "label": "[...]",
+          "relations": [
+            "1jhcy2u",
+            "7t1oae"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "1wxt92m",
+          "parent": null,
+          "source": "project",
+          "target": "system_tools",
+          "label": "[...]",
+          "relations": [
+            "k0q1p4",
+            "1k3kj8e",
+            "1bc8pn1"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "project",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "17egzjc"
+          ],
+          "outEdges": [
+            "1p0hqyw",
+            "zn493a",
+            "6b7z1t",
+            "kgkb8z",
+            "1wxt92m"
+          ],
+          "title": "Pandoc static site generator",
+          "modelRef": "project",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Builds a supplied content tree into a static website by validating registry and page metadata, rendering documents through Pandoc, bundling declared Svelte islands, and activating a staged output tree with a dependency manifest. The same CLI exposes structural checks, browser verification, screenshots, preview serving, scaffolding and rsync deployment."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "package.json",
+              "src/cli.ts",
+              "src/build.ts"
+            ],
+            "ownership": "Repository-owned generator and design layer. Pandoc, the user-configured pandoc-config checkout, Vite/Svelte, Playwright, lychee and rsync are external engines. The macro extractor is a bundled script described in its source as vendored; it reads the configured external macro manifest instead of carrying a macro corpus.",
+            "sourceRevision": "c5469b504d3be02f9d143d59431d76559e394090"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/package.json",
+              "title": "package.json"
+            },
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/cli.ts",
+              "title": "src/cli.ts"
+            },
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts",
+              "title": "src/build.ts"
+            }
+          ],
+          "technology": "Bun/TypeScript; Pandoc/Lua; Python; Svelte/Vite",
+          "kind": "repository",
+          "navigateTo": "subsystems"
+        },
+        {
+          "id": "pandoc",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1p0hqyw"
+          ],
+          "outEdges": [
+            "17egzjc"
+          ],
+          "title": "Pandoc and configured design dependencies",
+          "modelRef": "pandoc",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Parses Markdown and executes the selected Lua filter/template chain, including configured external theorem/TikZ filters."
+          },
+          "tags": [
+            "external"
+          ],
+          "metadata": {
+            "ownership": "External dependency; implementation is outside this repository"
+          },
+          "technology": "Child process; source files; HTML stdout",
+          "kind": "externalProcess"
+        },
+        {
+          "id": "macro_python",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "zn493a"
+          ],
+          "outEdges": [],
+          "title": "uv/Python macro execution",
+          "modelRef": "macro_python",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Runs the bundled extraction script against the configured macro manifest and TeX sources."
+          },
+          "tags": [
+            "external"
+          ],
+          "metadata": {
+            "ownership": "External dependency; implementation is outside this repository"
+          },
+          "technology": "Bun.spawn; JSON stdout",
+          "kind": "externalProcess"
+        },
+        {
+          "id": "vite",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "6b7z1t"
+          ],
+          "outEdges": [],
+          "title": "Vite and Svelte compiler",
+          "modelRef": "vite",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Compiles registered browser island entrypoints into ES module bundles."
+          },
+          "tags": [
+            "external"
+          ],
+          "metadata": {
+            "ownership": "External dependency; implementation is outside this repository"
+          },
+          "technology": "Programmatic Vite build API",
+          "kind": "externalProcess"
+        },
+        {
+          "id": "browser",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "kgkb8z"
+          ],
+          "outEdges": [],
+          "title": "Chromium and MathJax runtime",
+          "modelRef": "browser",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Playwright drives built pages; browser clients load scripts, JSON, images/media and the page MathJax runtime."
+          },
+          "tags": [
+            "external"
+          ],
+          "metadata": {
+            "ownership": "External dependency; implementation is outside this repository"
+          },
+          "technology": "HTTP; DOM; browser events",
+          "kind": "externalProcess"
+        },
+        {
+          "id": "system_tools",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1wxt92m"
+          ],
+          "outEdges": [],
+          "title": "Git, lychee and rsync",
+          "modelRef": "system_tools",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Provide configuration version inspection, link checking and deployment mirroring."
+          },
+          "tags": [
+            "external"
+          ],
+          "metadata": {
+            "ownership": "External dependency; implementation is outside this repository"
+          },
+          "technology": "Argument-array subprocess calls",
+          "kind": "externalProcess"
+        }
+      ],
+      "hash": "qYR03SK74yeOwPCgVpsZx6f6PsWCMYbLUcs2t0h6VzI"
+    },
+    "subsystems": {
+      "_type": "element",
+      "tags": null,
+      "links": null,
+      "viewOf": "project",
+      "_stage": "computed",
+      "sourcePath": "model.c4",
+      "description": null,
+      "title": "Major subsystems",
+      "id": "subsystems",
+      "autoLayout": {
+        "direction": "TB"
+      },
+      "edges": [
+        {
+          "id": "12ipg56",
+          "parent": null,
+          "source": "project.cli",
+          "target": "project.build",
+          "label": "Runs selected content build",
+          "relations": [
+            "11h6diw"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "build/buildWithPandocConfig"
+        },
+        {
+          "id": "1j76lna",
+          "parent": null,
+          "source": "project.build",
+          "target": "project.config",
+          "label": "Loads application and site contracts",
+          "relations": [
+            "hjszzp"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "loadSiteConfig/loadAppConfig"
+        },
+        {
+          "id": "14nlmd2",
+          "parent": null,
+          "source": "project.build",
+          "target": "project.render",
+          "label": "[...]",
+          "relations": [
+            "1jlao9m",
+            "1a24ej1"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "xbbt2q",
+          "parent": null,
+          "source": "project.build",
+          "target": "project.islands",
+          "label": "Emits bundles for discovered island mounts",
+          "relations": [
+            "w1o8su"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "buildIsland"
+        },
+        {
+          "id": "1vr0ygg",
+          "parent": null,
+          "source": "project.cli",
+          "target": "project.delivery",
+          "label": "[...]",
+          "relations": [
+            "m952k6",
+            "ygdxyt"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "qrj5c0",
+          "parent": null,
+          "source": "project.build",
+          "target": "project.delivery",
+          "label": "Observes configured Pandoc checkout before/after build",
+          "relations": [
+            "160to23"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "pandocConfigStatus/pandocConfigInputState"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "project.cli",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [],
+          "outEdges": [
+            "12ipg56",
+            "1vr0ygg"
+          ],
+          "title": "Command dispatch and scaffolding",
+          "modelRef": "project.cli",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Parses CLI arguments, creates registry-defined new content, invokes build/check/live preflight/preview/screenshot/deployment handlers, and reports BuildError diagnostics."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "src/cli.ts",
+            "entrypoints": [
+              "main command dispatch",
+              "runBuild",
+              "runCheck",
+              "runPandocConfig"
+            ],
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/cli.ts",
+              "title": "src/cli.ts"
+            }
+          ],
+          "technology": "Bun CLI",
+          "kind": "application"
+        },
+        {
+          "id": "project.build",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "12ipg56"
+          ],
+          "outEdges": [
+            "1j76lna",
+            "14nlmd2",
+            "xbbt2q",
+            "qrj5c0"
+          ],
+          "title": "Build kernel",
+          "modelRef": "project.build",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Coordinates scan/classification, page planning, navigation/data loading, macro extraction, document rendering, island discovery, generated artifacts, provenance observation and output activation."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "src/build.ts",
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts",
+              "title": "src/build.ts"
+            }
+          ],
+          "technology": "Bun; filesystem",
+          "kind": "library",
+          "navigateTo": "build_flow"
+        },
+        {
+          "id": "project.config",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1j76lna"
+          ],
+          "outEdges": [],
+          "title": "Registry and content contracts",
+          "modelRef": "project.config",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Loads bundled registry.toml plus required content _site.toml; merges page types, schemas, filters, component handlers, islands and passthrough roots; validates referenced files and XDG application configuration."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "src/config.ts",
+              "src/content/schemas.ts",
+              "src/types.ts"
+            ],
+            "state": "XDG pandoc-ssg/config.toml and content _site.toml are inputs; no application database.",
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/config.ts",
+              "title": "src/config.ts"
+            },
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/content/schemas.ts",
+              "title": "src/content/schemas.ts"
+            },
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/types.ts",
+              "title": "src/types.ts"
+            }
+          ],
+          "technology": "TOML; Zod; TypeScript",
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.render",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "14nlmd2"
+          ],
+          "outEdges": [],
+          "title": "Document rendering layer",
+          "modelRef": "project.render",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Owns the Pandoc adapter, filters, document templates and math setup that turn source documents and structured metadata into HTML."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "src/pandoc.ts",
+              "pandoc/defaults/page.yaml"
+            ],
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/pandoc.ts",
+              "title": "src/pandoc.ts"
+            },
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/pandoc/defaults/page.yaml",
+              "title": "pandoc/defaults/page.yaml"
+            }
+          ],
+          "technology": "Pandoc/Lua/HTML",
+          "kind": "library",
+          "navigateTo": "document_flow"
+        },
+        {
+          "id": "project.islands",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "xbbt2q"
+          ],
+          "outEdges": [],
+          "title": "Client island build and state",
+          "modelRef": "project.islands",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Bundles only islands discovered in rendered HTML with Vite/Svelte and emits stable registry-defined JavaScript paths. Browser islands fetch generated JSON and own reactive search/category/tag state; blog filters synchronize URL query parameters; collection updates ask the page MathJax instance to typeset newly rendered DOM."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "src/islands.ts",
+              "islands/blog-index/BlogIndex.svelte",
+              "islands/collection/Collection.svelte"
+            ],
+            "state": "In-memory island data/filter state; blog filters are reflected in URL query parameters.",
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/islands.ts",
+              "title": "src/islands.ts"
+            },
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/islands/blog-index/BlogIndex.svelte",
+              "title": "islands/blog-index/BlogIndex.svelte"
+            },
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/islands/collection/Collection.svelte",
+              "title": "islands/collection/Collection.svelte"
+            }
+          ],
+          "technology": "Svelte 5; Vite; browser fetch/history",
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.delivery",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1vr0ygg",
+            "qrj5c0"
+          ],
+          "outEdges": [],
+          "title": "Preview, verification and deployment",
+          "modelRef": "project.delivery",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Owns local static serving, HTML/link checks, live browser verification, screenshots, dependency-version observations and deployment gates."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "src/serve.ts",
+              "src/verify.ts",
+              "src/deploy.ts"
+            ],
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/serve.ts",
+              "title": "src/serve.ts"
+            },
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/verify.ts",
+              "title": "src/verify.ts"
+            },
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/deploy.ts",
+              "title": "src/deploy.ts"
+            }
+          ],
+          "technology": "Node HTTP; Playwright; external CLI tools",
+          "kind": "subsystem",
+          "navigateTo": "delivery_flow"
+        },
+        {
+          "id": "project.engineering",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [],
+          "outEdges": [],
+          "title": "Build, tests and authoring tooling",
+          "modelRef": "project.engineering",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Declares Bun package/dependencies and TypeScript configuration; carries the shell/Bun integration suite, content/HTML/data fixtures and development configuration. The .envrc entry sources the user home environment file."
+          },
+          "tags": [
+            "test",
+            "build"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "package.json",
+              "tsconfig.json",
+              "tests/run.sh"
+            ],
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/package.json",
+              "title": "package.json"
+            },
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/tsconfig.json",
+              "title": "tsconfig.json"
+            },
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/tests/run.sh",
+              "title": "tests/run.sh"
+            }
+          ],
+          "technology": "Bun; TypeScript; shell tests",
+          "kind": "subsystem"
+        }
+      ],
+      "hash": "WcixckYtbPkl9tfySHjpNvf1QRcIqpJn0vaOUPDo6hw"
+    },
+    "build_flow": {
+      "_type": "element",
+      "tags": null,
+      "links": null,
+      "viewOf": "project.build",
+      "_stage": "computed",
+      "sourcePath": "model.c4",
+      "description": null,
+      "title": "Planning, rendering and activation",
+      "id": "build_flow",
+      "autoLayout": {
+        "direction": "TB"
+      },
+      "edges": [
+        {
+          "id": "1gm0ei7",
+          "parent": null,
+          "source": "project.cli",
+          "target": "project.build.orchestration",
+          "label": "Runs selected content build",
+          "relations": [
+            "11h6diw"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "build/buildWithPandocConfig"
+        },
+        {
+          "id": "16tn8o3",
+          "parent": null,
+          "source": "project.build.orchestration",
+          "target": "project.config",
+          "label": "Loads application and site contracts",
+          "relations": [
+            "hjszzp"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "loadSiteConfig/loadAppConfig"
+        },
+        {
+          "id": "1cp1mua",
+          "parent": null,
+          "source": "project.build.orchestration",
+          "target": "project.build.plan",
+          "label": "Plans classified pages and collisions",
+          "relations": [
+            "1i4eqaj"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "scanFiles/classifyFiles/planBuild"
+        },
+        {
+          "id": "1cpgrlt",
+          "parent": null,
+          "source": "project.build.orchestration",
+          "target": "project.build.data",
+          "label": "Loads navigation and data with dependency provenance",
+          "relations": [
+            "1ws65y1"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "loadNavigation/loadDataSources"
+        },
+        {
+          "id": "5ffkhm",
+          "parent": null,
+          "source": "project.build.orchestration",
+          "target": "project.render.adapter",
+          "label": "Renders each planned document",
+          "relations": [
+            "1jlao9m"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "renderPage"
+        },
+        {
+          "id": "1pc3sx8",
+          "parent": null,
+          "source": "project.build.orchestration",
+          "target": "project.render.macros",
+          "label": "Generates and validates current macro map",
+          "relations": [
+            "1a24ej1"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "uv run"
+        },
+        {
+          "id": "k0m4lh",
+          "parent": null,
+          "source": "project.build.orchestration",
+          "target": "project.build.activation",
+          "label": "Writes manifest and activates staged output",
+          "relations": [
+            "1pf0e99"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "replaceOutputTree"
+        },
+        {
+          "id": "r8zw4o",
+          "parent": null,
+          "source": "project.build.activation",
+          "target": "project.islands",
+          "label": "Emits bundles for discovered island mounts",
+          "relations": [
+            "w1o8su"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "buildIsland"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "project.cli",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [],
+          "outEdges": [
+            "1gm0ei7"
+          ],
+          "title": "Command dispatch and scaffolding",
+          "modelRef": "project.cli",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Parses CLI arguments, creates registry-defined new content, invokes build/check/live preflight/preview/screenshot/deployment handlers, and reports BuildError diagnostics."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "src/cli.ts",
+            "entrypoints": [
+              "main command dispatch",
+              "runBuild",
+              "runCheck",
+              "runPandocConfig"
+            ],
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/cli.ts",
+              "title": "src/cli.ts"
+            }
+          ],
+          "technology": "Bun CLI",
+          "kind": "application"
+        },
+        {
+          "id": "project.build.orchestration",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1gm0ei7"
+          ],
+          "outEdges": [
+            "16tn8o3",
+            "1cp1mua",
+            "1cpgrlt",
+            "5ffkhm",
+            "1pc3sx8",
+            "k0m4lh"
+          ],
+          "title": "Build orchestration",
+          "modelRef": "project.build.orchestration",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Owns build/buildWithPandocConfig entrypoints and sequences planning, data loading, rendering and artifact activation."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "src/build.ts",
+            "entrypoints": [
+              "build",
+              "buildWithPandocConfig",
+              "buildResult"
+            ],
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts",
+              "title": "src/build.ts"
+            }
+          ],
+          "technology": "Bun; TypeScript",
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.config",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "16tn8o3"
+          ],
+          "outEdges": [],
+          "title": "Registry and content contracts",
+          "modelRef": "project.config",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Loads bundled registry.toml plus required content _site.toml; merges page types, schemas, filters, component handlers, islands and passthrough roots; validates referenced files and XDG application configuration."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "src/config.ts",
+              "src/content/schemas.ts",
+              "src/types.ts"
+            ],
+            "state": "XDG pandoc-ssg/config.toml and content _site.toml are inputs; no application database.",
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/config.ts",
+              "title": "src/config.ts"
+            },
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/content/schemas.ts",
+              "title": "src/content/schemas.ts"
+            },
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/types.ts",
+              "title": "src/types.ts"
+            }
+          ],
+          "technology": "TOML; Zod; TypeScript",
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.build.plan",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1cp1mua"
+          ],
+          "outEdges": [],
+          "title": "Content scan and route planning",
+          "modelRef": "project.build.plan",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Scans all content paths, classifies reserved/passthrough/opt-in page/asset inputs, validates frontmatter, resolves page types and URL overrides, computes output paths and rejects collisions."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "src/content/classify.ts",
+              "src/site/scan.ts",
+              "src/site/routes.ts"
+            ],
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/content/classify.ts",
+              "title": "src/content/classify.ts"
+            },
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/site/scan.ts",
+              "title": "src/site/scan.ts"
+            },
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/site/routes.ts",
+              "title": "src/site/routes.ts"
+            }
+          ],
+          "technology": "Bun.Glob; gray-matter; TypeScript",
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.build.data",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1cpgrlt"
+          ],
+          "outEdges": [],
+          "title": "Navigation, data and dependency manifest",
+          "modelRef": "project.build.data",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Loads sorted navigation and named YAML _data mappings, rejects duplicate keys, derives blog chronology/excerpts, and records source, registry, filter, template, macro and island dependencies in schema-version-2 site-manifest.json."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "src/build.ts",
+              "src/site/nav.ts"
+            ],
+            "entrypoints": [
+              "loadDataSources",
+              "manifestDependencyContext",
+              "buildPostContext",
+              "renderedPostData"
+            ],
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts",
+              "title": "src/build.ts"
+            },
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/site/nav.ts",
+              "title": "src/site/nav.ts"
+            }
+          ],
+          "technology": "YAML/TOML; JSON",
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.render.adapter",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "5ffkhm"
+          ],
+          "outEdges": [],
+          "title": "Pandoc process and metadata bridge",
+          "modelRef": "project.render.adapter",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Resolves registry-owned defaults/templates/filters; writes temporary YAML metadata, JSON data and component registry; sets PANDOC_DIR; spawns Pandoc; checks process/figure errors; removes temporary files."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "src/pandoc.ts",
+            "entrypoints": "renderPage",
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/pandoc.ts",
+              "title": "src/pandoc.ts"
+            }
+          ],
+          "technology": "Bun.spawn; YAML/JSON; stdout HTML",
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.render.macros",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1pc3sx8"
+          ],
+          "outEdges": [],
+          "title": "Macro-source extraction",
+          "modelRef": "project.render.macros",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Reads a line-based external macro-file manifest, parses supported TeX command/operator definitions, adds explicit shims, deduplicates first definitions, and emits a MathJax macro map validated by the build."
+          },
+          "tags": [
+            "upstream"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "pandoc/bin/extract_mathjax_macros.py",
+              "src/build.ts"
+            ],
+            "ownership": "Bundled extractor identified as vendored in its source; macro definitions themselves are external configured inputs."
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/pandoc/bin/extract_mathjax_macros.py",
+              "title": "pandoc/bin/extract_mathjax_macros.py"
+            },
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts",
+              "title": "src/build.ts"
+            }
+          ],
+          "technology": "Python script through uv",
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.build.activation",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "k0m4lh"
+          ],
+          "outEdges": [
+            "r8zw4o"
+          ],
+          "title": "Staged artifact production and activation",
+          "modelRef": "project.build.activation",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Writes rendered pages, copies passthrough/theme files, emits island data/bundles and site-manifest.json into a staging tree. Renames the old output to backup, activates staging, restores backup on activation failure, and removes temporary trees."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "src/build.ts",
+            "entrypoints": [
+              "buildResult",
+              "emitIslandArtifacts",
+              "replaceOutputTree"
+            ],
+            "state": "Persistent output website and dependency manifest; staging and backup directories have explicit lifecycle handling.",
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts",
+              "title": "src/build.ts"
+            }
+          ],
+          "technology": "Filesystem rename/copy/write",
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.islands",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "r8zw4o"
+          ],
+          "outEdges": [],
+          "title": "Client island build and state",
+          "modelRef": "project.islands",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Bundles only islands discovered in rendered HTML with Vite/Svelte and emits stable registry-defined JavaScript paths. Browser islands fetch generated JSON and own reactive search/category/tag state; blog filters synchronize URL query parameters; collection updates ask the page MathJax instance to typeset newly rendered DOM."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "src/islands.ts",
+              "islands/blog-index/BlogIndex.svelte",
+              "islands/collection/Collection.svelte"
+            ],
+            "state": "In-memory island data/filter state; blog filters are reflected in URL query parameters.",
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/islands.ts",
+              "title": "src/islands.ts"
+            },
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/islands/blog-index/BlogIndex.svelte",
+              "title": "islands/blog-index/BlogIndex.svelte"
+            },
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/islands/collection/Collection.svelte",
+              "title": "islands/collection/Collection.svelte"
+            }
+          ],
+          "technology": "Svelte 5; Vite; browser fetch/history",
+          "kind": "subsystem"
+        }
+      ],
+      "hash": "rC5nzfej4aZFpmbChXLzFcQvgD6RIuXReWYjEZx925c"
+    },
+    "document_flow": {
+      "_type": "element",
+      "tags": null,
+      "links": null,
+      "viewOf": "project.render",
+      "_stage": "computed",
+      "sourcePath": "model.c4",
+      "description": null,
+      "title": "Pandoc and browser document layers",
+      "id": "document_flow",
+      "autoLayout": {
+        "direction": "TB"
+      },
+      "edges": [
+        {
+          "id": "9u2585",
+          "parent": null,
+          "source": "project.render.adapter",
+          "target": "pandoc",
+          "label": "Supplies defaults, filters, metadata and source path",
+          "relations": [
+            "gek7yu"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "Bun.spawn"
+        },
+        {
+          "id": "beiqam",
+          "parent": null,
+          "source": "pandoc",
+          "target": "project.render.components",
+          "label": "Calls component filter with data registry",
+          "relations": [
+            "10lyr5m"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "Lua AST callbacks"
+        },
+        {
+          "id": "1kcihum",
+          "parent": null,
+          "source": "pandoc",
+          "target": "project.render.documents",
+          "label": "Applies inclusion, labels and math normalization",
+          "relations": [
+            "1qz1ji3"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "Lua AST callbacks"
+        },
+        {
+          "id": "9kz0tp",
+          "parent": null,
+          "source": "project.render.macros",
+          "target": "macro_python",
+          "label": "Runs macro extraction from manifest sources",
+          "relations": [
+            "1biy1cf"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "Bun.spawn"
+        },
+        {
+          "id": "uv5fzn",
+          "parent": null,
+          "source": "project.islands",
+          "target": "browser",
+          "label": "Fetches generated data and updates client state",
+          "relations": [
+            "7t1oae"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "fetch/history/MathJax"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "project.render.adapter",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [],
+          "outEdges": [
+            "9u2585"
+          ],
+          "title": "Pandoc process and metadata bridge",
+          "modelRef": "project.render.adapter",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Resolves registry-owned defaults/templates/filters; writes temporary YAML metadata, JSON data and component registry; sets PANDOC_DIR; spawns Pandoc; checks process/figure errors; removes temporary files."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "src/pandoc.ts",
+            "entrypoints": "renderPage",
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/pandoc.ts",
+              "title": "src/pandoc.ts"
+            }
+          ],
+          "technology": "Bun.spawn; YAML/JSON; stdout HTML",
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.render.macros",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [],
+          "outEdges": [
+            "9kz0tp"
+          ],
+          "title": "Macro-source extraction",
+          "modelRef": "project.render.macros",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Reads a line-based external macro-file manifest, parses supported TeX command/operator definitions, adds explicit shims, deduplicates first definitions, and emits a MathJax macro map validated by the build."
+          },
+          "tags": [
+            "upstream"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "pandoc/bin/extract_mathjax_macros.py",
+              "src/build.ts"
+            ],
+            "ownership": "Bundled extractor identified as vendored in its source; macro definitions themselves are external configured inputs."
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/pandoc/bin/extract_mathjax_macros.py",
+              "title": "pandoc/bin/extract_mathjax_macros.py"
+            },
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/build.ts",
+              "title": "src/build.ts"
+            }
+          ],
+          "technology": "Python script through uv",
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.islands",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [],
+          "outEdges": [
+            "uv5fzn"
+          ],
+          "title": "Client island build and state",
+          "modelRef": "project.islands",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Bundles only islands discovered in rendered HTML with Vite/Svelte and emits stable registry-defined JavaScript paths. Browser islands fetch generated JSON and own reactive search/category/tag state; blog filters synchronize URL query parameters; collection updates ask the page MathJax instance to typeset newly rendered DOM."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "src/islands.ts",
+              "islands/blog-index/BlogIndex.svelte",
+              "islands/collection/Collection.svelte"
+            ],
+            "state": "In-memory island data/filter state; blog filters are reflected in URL query parameters.",
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/islands.ts",
+              "title": "src/islands.ts"
+            },
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/islands/blog-index/BlogIndex.svelte",
+              "title": "islands/blog-index/BlogIndex.svelte"
+            },
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/islands/collection/Collection.svelte",
+              "title": "islands/collection/Collection.svelte"
+            }
+          ],
+          "technology": "Svelte 5; Vite; browser fetch/history",
+          "kind": "subsystem"
+        },
+        {
+          "id": "pandoc",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "9u2585"
+          ],
+          "outEdges": [
+            "beiqam",
+            "1kcihum"
+          ],
+          "title": "Pandoc and configured design dependencies",
+          "modelRef": "pandoc",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Parses Markdown and executes the selected Lua filter/template chain, including configured external theorem/TikZ filters."
+          },
+          "tags": [
+            "external"
+          ],
+          "metadata": {
+            "ownership": "External dependency; implementation is outside this repository"
+          },
+          "technology": "Child process; source files; HTML stdout",
+          "kind": "externalProcess"
+        },
+        {
+          "id": "macro_python",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "9kz0tp"
+          ],
+          "outEdges": [],
+          "title": "uv/Python macro execution",
+          "modelRef": "macro_python",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Runs the bundled extraction script against the configured macro manifest and TeX sources."
+          },
+          "tags": [
+            "external"
+          ],
+          "metadata": {
+            "ownership": "External dependency; implementation is outside this repository"
+          },
+          "technology": "Bun.spawn; JSON stdout",
+          "kind": "externalProcess"
+        },
+        {
+          "id": "browser",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "uv5fzn"
+          ],
+          "outEdges": [],
+          "title": "Chromium and MathJax runtime",
+          "modelRef": "browser",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Playwright drives built pages; browser clients load scripts, JSON, images/media and the page MathJax runtime."
+          },
+          "tags": [
+            "external"
+          ],
+          "metadata": {
+            "ownership": "External dependency; implementation is outside this repository"
+          },
+          "technology": "HTTP; DOM; browser events",
+          "kind": "externalProcess"
+        },
+        {
+          "id": "project.render.components",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "beiqam"
+          ],
+          "outEdges": [],
+          "title": "Component expansion and island mount generation",
+          "modelRef": "project.render.components",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Expands .component divs through registered built-in feature-row/timeline/papers/video/media-gallery/link-group/collection/blog-index handlers or a configured Lua module. Produces HTML and data-ssg-island mounts, using named content data."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "pandoc/filters/components.lua",
+            "entrypoints": [
+              "render_component",
+              "render_custom",
+              "Pandoc"
+            ],
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/pandoc/filters/components.lua",
+              "title": "pandoc/filters/components.lua"
+            }
+          ],
+          "technology": "Pandoc Lua; dofile",
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.render.documents",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1kcihum"
+          ],
+          "outEdges": [],
+          "title": "Transclusion, math and document templates",
+          "modelRef": "project.render.documents",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Expands include divs relative to source with normalized content-root containment; inserts theorem/proof labels; normalizes display math; supplies page/blog templates and theme styles. Defaults also select theorem and TikZ filters from external PANDOC_DIR."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "pandoc/filters/transclude.lua",
+              "pandoc/filters/amsthm_label.lua",
+              "pandoc/defaults/page.yaml"
+            ],
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/pandoc/filters/transclude.lua",
+              "title": "pandoc/filters/transclude.lua"
+            },
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/pandoc/filters/amsthm_label.lua",
+              "title": "pandoc/filters/amsthm_label.lua"
+            },
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/pandoc/defaults/page.yaml",
+              "title": "pandoc/defaults/page.yaml"
+            }
+          ],
+          "technology": "Lua; Pandoc defaults; HTML/CSS",
+          "kind": "subsystem"
+        }
+      ],
+      "hash": "tvTdSnFzppIQ21n67EfPhWfrPSITl5t93-TJtE9D_AE"
+    },
+    "delivery_flow": {
+      "_type": "element",
+      "tags": null,
+      "links": null,
+      "viewOf": "project.delivery",
+      "_stage": "computed",
+      "sourcePath": "model.c4",
+      "description": null,
+      "title": "Verification and deployment boundaries",
+      "id": "delivery_flow",
+      "autoLayout": {
+        "direction": "TB"
+      },
+      "edges": [
+        {
+          "id": "rb5f3p",
+          "parent": null,
+          "source": "project.cli",
+          "target": "project.delivery.validation",
+          "label": "Checks structure, links and live rendered routes",
+          "relations": [
+            "m952k6"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "validateSite/checkLinks/verifySite"
+        },
+        {
+          "id": "4cvc5w",
+          "parent": null,
+          "source": "project.cli",
+          "target": "project.delivery.preview",
+          "label": "Starts preview and gates mirror deployment",
+          "relations": [
+            "ygdxyt"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "startServer/deploySite"
+        },
+        {
+          "id": "1c02dhg",
+          "parent": null,
+          "source": "project.delivery.validation",
+          "target": "browser",
+          "label": "Opens routes and records rendered-state findings",
+          "relations": [
+            "1jhcy2u"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "Playwright chromium.launch"
+        },
+        {
+          "id": "y64th5",
+          "parent": null,
+          "source": "project.delivery.validation",
+          "target": "system_tools",
+          "label": "Checks offline or served links",
+          "relations": [
+            "1k3kj8e"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "lychee"
+        },
+        {
+          "id": "f2kztk",
+          "parent": null,
+          "source": "project.delivery.preview",
+          "target": "system_tools",
+          "label": "Mirrors completed output tree",
+          "relations": [
+            "k0q1p4"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "rsync -a --delete"
+        },
+        {
+          "id": "17qu2tn",
+          "parent": null,
+          "source": "project.delivery.provenance",
+          "target": "system_tools",
+          "label": "Reads checkout revision and dirty files",
+          "relations": [
+            "1bc8pn1"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "Git"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "project.cli",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [],
+          "outEdges": [
+            "rb5f3p",
+            "4cvc5w"
+          ],
+          "title": "Command dispatch and scaffolding",
+          "modelRef": "project.cli",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Parses CLI arguments, creates registry-defined new content, invokes build/check/live preflight/preview/screenshot/deployment handlers, and reports BuildError diagnostics."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "src/cli.ts",
+            "entrypoints": [
+              "main command dispatch",
+              "runBuild",
+              "runCheck",
+              "runPandocConfig"
+            ],
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/cli.ts",
+              "title": "src/cli.ts"
+            }
+          ],
+          "technology": "Bun CLI",
+          "kind": "application"
+        },
+        {
+          "id": "project.delivery.provenance",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [],
+          "outEdges": [
+            "17qu2tn"
+          ],
+          "title": "Pandoc configuration provenance",
+          "modelRef": "project.delivery.provenance",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Reads Git version/dirty input fingerprints of the configured pandoc-config checkout, compares it with the content known-good marker, reports divergence and writes an updated marker only through the bump command."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "src/pandoc-config.ts",
+            "state": "Known-good marker in the content tree; build observes external checkout state before and after rendering.",
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/pandoc-config.ts",
+              "title": "src/pandoc-config.ts"
+            }
+          ],
+          "technology": "Git subprocess; SHA-256; filesystem",
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.delivery.validation",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "rb5f3p"
+          ],
+          "outEdges": [
+            "1c02dhg",
+            "y64th5"
+          ],
+          "title": "Static and served validation",
+          "modelRef": "project.delivery.validation",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Checks manifest pages for HTML landmarks and unexpanded markup, normalizes lychee offline/served link reports, opens every route in Chromium, and collects HTTP, console, page and math-rendering findings. Screenshots use route-derived names and a controlled browser lifecycle."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "src/site/validate.ts",
+              "src/site/links.ts",
+              "src/verify.ts"
+            ],
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/site/validate.ts",
+              "title": "src/site/validate.ts"
+            },
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/site/links.ts",
+              "title": "src/site/links.ts"
+            },
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/verify.ts",
+              "title": "src/verify.ts"
+            }
+          ],
+          "technology": "node-html-parser; lychee; Playwright",
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.delivery.preview",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "4cvc5w"
+          ],
+          "outEdges": [
+            "f2kztk"
+          ],
+          "title": "Static preview and mirror deployment",
+          "modelRef": "project.delivery.preview",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Creates an HTTP server backed by sirv for the built output; returns its selected port and stop method. Deployment creates the target directory and runs rsync -a --delete after CLI preflight."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "src/serve.ts",
+              "src/deploy.ts",
+              "src/cli.ts"
+            ],
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/serve.ts",
+              "title": "src/serve.ts"
+            },
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/deploy.ts",
+              "title": "src/deploy.ts"
+            },
+            {
+              "url": "https://github.com/dzackgarza/pandoc-ssg/blob/c5469b504d3be02f9d143d59431d76559e394090/src/cli.ts",
+              "title": "src/cli.ts"
+            }
+          ],
+          "technology": "Node HTTP; sirv; rsync",
+          "kind": "subsystem"
+        },
+        {
+          "id": "browser",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1c02dhg"
+          ],
+          "outEdges": [],
+          "title": "Chromium and MathJax runtime",
+          "modelRef": "browser",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Playwright drives built pages; browser clients load scripts, JSON, images/media and the page MathJax runtime."
+          },
+          "tags": [
+            "external"
+          ],
+          "metadata": {
+            "ownership": "External dependency; implementation is outside this repository"
+          },
+          "technology": "HTTP; DOM; browser events",
+          "kind": "externalProcess"
+        },
+        {
+          "id": "system_tools",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "y64th5",
+            "f2kztk",
+            "17qu2tn"
+          ],
+          "outEdges": [],
+          "title": "Git, lychee and rsync",
+          "modelRef": "system_tools",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Provide configuration version inspection, link checking and deployment mirroring."
+          },
+          "tags": [
+            "external"
+          ],
+          "metadata": {
+            "ownership": "External dependency; implementation is outside this repository"
+          },
+          "technology": "Argument-array subprocess calls",
+          "kind": "externalProcess"
+        }
+      ],
+      "hash": "pTsdTLHU02y69x-_yu340l7jn30nDkBHHArjcrvL1A0"
+    }
+  },
+  "deployments": {
+    "elements": {},
+    "relations": {}
+  },
+  "imports": {},
+  "manualLayouts": {}
+}

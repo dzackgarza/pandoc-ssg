@@ -1,5 +1,7 @@
 # pandoc-ssg
 
+[Architecture map](ARCHITECTURE.md) — implemented subsystems, source references, diagrams and machine-readable model.
+
 A small pandoc-centered static site generator: a thin Bun/TypeScript kernel (scan → classify → validate → route → render → copy → manifest) around pandoc 3.6, which owns documents, metadata, templates, math, and AST transforms.
 
 **This repository ships no content.** Like Jekyll, it is a dependency: your site lives in its own repository, which depends on this one and points the CLI at its `content/` directory.
