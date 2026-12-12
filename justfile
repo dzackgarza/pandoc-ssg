@@ -15,7 +15,7 @@ test:
 test-commit:
     @just -f ~/ai-review-ci/justfiles/bun.just -d . test-commit
 
-[doc("Run the full Bun test suite before pushing.")]
+[doc("Validate syntax of outgoing committed changes.")]
 [private]
 test-push:
     @just -f ~/ai-review-ci/justfiles/bun.just -d . test-push

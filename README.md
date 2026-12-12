@@ -16,7 +16,7 @@ The build shells out to system tools and reads the author's canonical math and f
 | **Bun** | runs the CLI (`bunx github:dzackgarza/pandoc-ssg`) | always |
 | **pandoc 3.6+** | document rendering, templates, math, AST filters | always |
 | **uv** | runs the bundled MathJax macro extractor (`pandoc/bin/extract_mathjax_macros.py`) | always (any page) |
-| **pdflatex** + **pdf2svg** | compile `\begin{tikzcd}` / `\begin{tikzpicture}` blocks to inline SVG | pages with TikZ diagrams |
+| **lualatex** + **pdf2svg** | compile `\begin{tikzcd}` / `\begin{tikzpicture}` blocks to inline SVG | pages with TikZ diagrams |
 | **Chromium for Playwright** | `verify` / the `deploy` gate (browser checks) | `verify`, `deploy` |
 | **vite** + **svelte** | bundle interactive islands (blog-index, collection) | packaged with `pandoc-ssg` |
 
@@ -104,7 +104,6 @@ content/
   writing.md               # site.route override, components, math
   _data/
     navigation.toml        # nav config; hrefs may be routes, passthrough assets, or off-site (link integrity via `check`)
-    math-macros.yaml        # site-wide MathJax macros
     items.yaml             # data backing components (feature-row, media-gallery, timeline, papers, collection, link-group)
   _site.toml               # passthrough subtrees, directory→type inference
   some-app/                # opaque passthrough: copied verbatim
